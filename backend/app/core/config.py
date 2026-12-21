@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     debug: bool = Field(default=False)
     api_v1_prefix: str = Field(default="/api/v1")
     database_url: str = Field(..., min_length=1)
+    jwt_secret_key: str = Field(..., min_length=16)
+    jwt_algorithm: str = Field(default="HS256")
+    jwt_expire_minutes: int = Field(default=60, ge=1, le=10080)
 
     @field_validator("app_env")
     @classmethod

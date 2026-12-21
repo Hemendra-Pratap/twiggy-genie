@@ -88,6 +88,7 @@ class UserProfile(Base):
         nullable=False,
         index=True,
     )
+    full_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     address: Mapped[str | None] = mapped_column(Text, nullable=True)
     city: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     lat: Mapped[float | None] = mapped_column(Double, nullable=True)

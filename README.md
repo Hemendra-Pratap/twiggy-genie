@@ -43,3 +43,11 @@ AI-powered food discovery and ordering assistant (India AI Open, Round 2).
    ```bash
    pytest -v
    ```
+
+## Implemented APIs (Part 1, Prompt 1)
+
+- **Health:** `GET /health`, `GET /api/v1/health`
+- **Auth:** `POST /api/v1/auth/register`, `POST /api/v1/auth/login`
+- **Evaluation Token:** `POST /api/eval/token`
+- **Profile:** `GET /api/v1/users/me`, `PATCH /api/v1/users/me/profile`
+- **Restaurants & Menus:** `GET /api/v1/restaurants`, `GET /api/v1/restaurants/{restaurant_id}`, `GET /api/v1/restaurants/{restaurant_id}/menu`
