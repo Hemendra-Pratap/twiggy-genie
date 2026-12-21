@@ -289,3 +289,47 @@ def test_mcp_end_to_end_commerce_and_isolation(
     # 8. cancel_order
     cancelled = _call_tool(client, t1, "cancel_order", {"order_id": order_id, "reason": "Changed mind"})
     assert cancelled["status"] == "CANCELLED"
+
+    # Confirmation replay through MCP rejected (409)
+    replay = _call_tool(
+        client,
+        t1,
+        "place_order",
+        {"confirmation_token": conf_token, "delivery_address": "10 MG Road"},
+    )
+    assert replay["status_code"] == 409
+
+
+def test_mcp_exact_path_without_redirect_and_concurrent_users(
+    mcp_client: tuple[TestClient, sessionmaker[Session]],
+) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    client, _ = mcp_client
+    t1 = _eval_token(client)
+    t2 = _eval_token(client)
+
+    # Exact /mcp without trailing slash must return 200 directly (no 307 redirect)
+    resp = client.post(
+        "/mcp",
+        headers={
+            "Authorization": f"Bearer {t1}",
+            "Accept": "application/json, text/event-stream",
+            "Content-Type": "application/json",
+        },
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 200
+
+    # Concurrent different-user requests do not leak identity
+    _call_tool(client, t1, "add_to_cart", {"dish_id": "D0001", "quantity": 1})
+
+    def _view(tok: str) -> int:
+        return _call_tool(client, tok, "view_cart")["total_items"]
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        r1, r2 = list(pool.map(_view, [t1, t2]))
+
+    assert r1 == 1
+    assert r2 == 0

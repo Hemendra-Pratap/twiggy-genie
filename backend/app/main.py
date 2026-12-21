@@ -19,6 +19,9 @@ from app.mcp.server import mcp, set_fastapi_app
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """Manage MCP Streamable HTTP session manager lifecycle."""
+    if getattr(mcp.session_manager, "_has_started", False):
+        yield
+        return
     async with mcp.session_manager.run():
         yield
 
@@ -44,6 +47,13 @@ def create_app() -> FastAPI:
 
     mcp_asgi = MCPAuthMiddleware(mcp.streamable_http_app(), app)
     app.mount("/mcp", mcp_asgi)
+
+    @app.middleware("http")
+    async def normalize_mcp_path(request, call_next):
+        if request.scope["path"] == "/mcp":
+            request.scope["path"] = "/mcp/"
+        return await call_next(request)
+
     return app
 
 
