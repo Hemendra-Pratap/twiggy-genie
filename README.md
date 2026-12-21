@@ -27,9 +27,10 @@ AI-powered food discovery and ordering assistant (India AI Open, Round 2).
    copy .env.example .env
    ```
 
-3. **Run migrations:**
+3. **Run migrations & seed dataset:**
    ```bash
    alembic upgrade head
+   python ..\scripts\seed_dataset.py
    ```
 
 4. **Start the API:**
