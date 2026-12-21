@@ -54,3 +54,4 @@ AI-powered food discovery and ordering assistant (India AI Open, Round 2).
 - **Cart:** `GET /api/v1/cart`, `POST /api/v1/cart/items`, `PATCH /api/v1/cart/items/{item_id}`, `DELETE /api/v1/cart/items/{item_id}`, `DELETE /api/v1/cart`
 - **Orders & Lifecycle:** `POST /api/v1/orders/preview`, `POST /api/v1/orders`, `GET /api/v1/orders`, `GET /api/v1/orders/{order_id}`, `GET /api/v1/orders/{order_id}/track`, `POST /api/v1/orders/{order_id}/cancel`
 - **Remote MCP Server:** `POST /mcp/` (Streamable HTTP, Bearer JWT, 8 commerce tools — see [`docs/MCP_SERVER.md`](docs/MCP_SERVER.md))
+- **Genie AI Agent:** `POST /api/v1/agent/conversations`, `POST /api/v1/agent/conversations/{id}/messages`, `POST /api/v1/agent/conversations/{id}/stream` (SSE — see [`docs/AGENT.md`](docs/AGENT.md))

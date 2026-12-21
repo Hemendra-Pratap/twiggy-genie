@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api.agent import router as agent_router
 from app.api.auth import router as auth_router
 from app.api.cart import router as cart_router
 from app.api.eval import router as eval_router
@@ -19,9 +20,7 @@ from app.mcp.server import mcp, set_fastapi_app
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """Manage MCP Streamable HTTP session manager lifecycle."""
-    if getattr(mcp.session_manager, "_has_started", False):
-        yield
-        return
+    mcp.session_manager._has_started = False
     async with mcp.session_manager.run():
         yield
 
@@ -44,6 +43,7 @@ def create_app() -> FastAPI:
     app.include_router(restaurants_router, prefix=settings.api_v1_prefix)
     app.include_router(cart_router, prefix=settings.api_v1_prefix)
     app.include_router(orders_router, prefix=settings.api_v1_prefix)
+    app.include_router(agent_router, prefix=settings.api_v1_prefix)
 
     mcp_asgi = MCPAuthMiddleware(mcp.streamable_http_app(), app)
     app.mount("/mcp", mcp_asgi)

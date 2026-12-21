@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     jwt_secret_key: str = Field(..., min_length=16)
     jwt_algorithm: str = Field(default="HS256")
     jwt_expire_minutes: int = Field(default=60, ge=1, le=10080)
+    gemini_api_key: str | None = Field(default=None)
+    gemini_model: str = Field(default="gemini-2.5-flash")
+    llm_timeout_seconds: int = Field(default=30, ge=5, le=120)
 
     @field_validator("app_env")
     @classmethod
