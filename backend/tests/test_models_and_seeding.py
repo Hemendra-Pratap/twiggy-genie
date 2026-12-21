@@ -175,7 +175,7 @@ def test_cart_order_and_user_isolation(db_session: Session) -> None:
     order = Order(
         user_id=u1.id,
         restaurant_id="R001",
-        status="confirmed",
+        status="PLACED",
         total_amount=500,
         estimated_delivery_minutes=25,
         delivery_address="42 FC Road, Pune",

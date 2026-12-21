@@ -34,7 +34,7 @@ class Order(Base):
     __tablename__ = "orders"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('pending', 'confirmed', 'preparing', 'out_for_delivery', 'delivered', 'cancelled')",
+            "status IN ('PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED')",
             name="order_status_valid",
         ),
         CheckConstraint("total_amount >= 0", name="total_amount_non_negative"),
@@ -60,13 +60,32 @@ class Order(Base):
         index=True,
     )
     status: Mapped[str] = mapped_column(
-        String(32), nullable=False, default="pending", server_default="pending"
+        String(32), nullable=False, default="PLACED", server_default="PLACED"
     )
     total_amount: Mapped[int] = mapped_column(Integer, nullable=False)
     estimated_delivery_minutes: Mapped[int | None] = mapped_column(
         Integer, nullable=True
     )
     delivery_address: Mapped[str] = mapped_column(Text, nullable=False)
+    cancellation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    placed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    accepted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    preparing_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    out_for_delivery_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    delivered_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    cancelled_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -155,6 +174,9 @@ class OrderConfirmation(Base):
         DateTime(timezone=True), nullable=False
     )
     is_consumed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    requires_high_value_ack: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
     consumed_at: Mapped[datetime | None] = mapped_column(

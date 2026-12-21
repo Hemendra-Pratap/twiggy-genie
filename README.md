@@ -51,3 +51,5 @@ AI-powered food discovery and ordering assistant (India AI Open, Round 2).
 - **Evaluation Token:** `POST /api/eval/token`
 - **Profile:** `GET /api/v1/users/me`, `PATCH /api/v1/users/me/profile`
 - **Restaurants & Menus:** `GET /api/v1/restaurants`, `GET /api/v1/restaurants/{restaurant_id}`, `GET /api/v1/restaurants/{restaurant_id}/menu`
+- **Cart:** `GET /api/v1/cart`, `POST /api/v1/cart/items`, `PATCH /api/v1/cart/items/{item_id}`, `DELETE /api/v1/cart/items/{item_id}`, `DELETE /api/v1/cart`
+- **Orders & Lifecycle:** `POST /api/v1/orders/preview`, `POST /api/v1/orders`, `GET /api/v1/orders`, `GET /api/v1/orders/{order_id}`, `GET /api/v1/orders/{order_id}/track`, `POST /api/v1/orders/{order_id}/cancel`
