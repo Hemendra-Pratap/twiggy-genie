@@ -1,0 +1,42 @@
+"""Application configuration using Pydantic v2 settings."""
+
+from functools import lru_cache
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Validated application settings loaded from environment / .env."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = Field(default="Twiggy Genie API", min_length=1)
+    app_env: str = Field(default="development")
+    debug: bool = Field(default=False)
+    api_v1_prefix: str = Field(default="/api/v1")
+    database_url: str = Field(..., min_length=1)
+
+    @field_validator("app_env")
+    @classmethod
+    def validate_app_env(cls, v: str) -> str:
+        allowed = {"development", "test", "staging", "production"}
+        if v not in allowed:
+            raise ValueError(f"app_env must be one of {sorted(allowed)}")
+        return v
+
+    @field_validator("database_url")
+    @classmethod
+    def validate_database_url(cls, v: str) -> str:
+        if not v.startswith(("postgresql+psycopg://", "postgresql://", "sqlite://")):
+            raise ValueError("database_url must be a valid PostgreSQL or SQLite URL")
+        return v
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return cached Settings instance."""
+    return Settings()

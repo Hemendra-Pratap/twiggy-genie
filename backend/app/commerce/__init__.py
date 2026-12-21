@@ -1,0 +1,1 @@
+"""Commerce domain package (reserved for Phase 1B+)."""
