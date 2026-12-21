@@ -1,5 +1,7 @@
 """FastAPI application entry point for Twiggy Genie."""
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from app.api.auth import router as auth_router
@@ -10,6 +12,15 @@ from app.api.orders import router as orders_router
 from app.api.restaurants import router as restaurants_router
 from app.api.users import router as users_router
 from app.core.config import get_settings
+from app.mcp.auth import MCPAuthMiddleware
+from app.mcp.server import mcp, set_fastapi_app
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Manage MCP Streamable HTTP session manager lifecycle."""
+    async with mcp.session_manager.run():
+        yield
 
 
 def create_app() -> FastAPI:
@@ -19,7 +30,9 @@ def create_app() -> FastAPI:
         title=settings.app_name,
         debug=settings.debug,
         version="0.1.0",
+        lifespan=lifespan,
     )
+    set_fastapi_app(app)
     app.include_router(health_router)
     app.include_router(health_router, prefix=settings.api_v1_prefix)
     app.include_router(eval_router)
@@ -28,6 +41,9 @@ def create_app() -> FastAPI:
     app.include_router(restaurants_router, prefix=settings.api_v1_prefix)
     app.include_router(cart_router, prefix=settings.api_v1_prefix)
     app.include_router(orders_router, prefix=settings.api_v1_prefix)
+
+    mcp_asgi = MCPAuthMiddleware(mcp.streamable_http_app(), app)
+    app.mount("/mcp", mcp_asgi)
     return app
 
 
