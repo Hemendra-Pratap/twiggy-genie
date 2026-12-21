@@ -179,6 +179,9 @@ class OrderConfirmation(Base):
     requires_high_value_ack: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
+    cart_snapshot_hash: Mapped[str | None] = mapped_column(
+        String(64), nullable=True
+    )
     consumed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

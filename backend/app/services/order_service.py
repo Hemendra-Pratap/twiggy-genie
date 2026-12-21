@@ -38,6 +38,17 @@ def hash_confirmation_token(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
 
+def compute_cart_snapshot_hash(
+    restaurant_id: str, items: list[OrderPreviewItem]
+) -> str:
+    """Compute a deterministic SHA-256 hash of restaurant, dishes, quantities, and prices."""
+    parts = [restaurant_id] + [
+        f"{i.dish_id}:{i.quantity}:{int(i.unit_price)}"
+        for i in sorted(items, key=lambda x: x.dish_id)
+    ]
+    return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
+
+
 class OrderService:
     """Business logic for order preview, confirmation, placement, and tracking."""
 
@@ -112,6 +123,7 @@ class OrderService:
             expires_at=expires_at,
             is_consumed=False,
             requires_high_value_ack=requires_high_value,
+            cart_snapshot_hash=compute_cart_snapshot_hash(restaurant.id, items),
         )
         self.db.add(conf)
         self.db.commit()
@@ -180,6 +192,22 @@ class OrderService:
         assert conf is not None
 
         cart, restaurant, items, subtotal, eta = self._validate_cart_for_order(user)
+
+        current_snapshot_hash = compute_cart_snapshot_hash(restaurant.id, items)
+        if conf.cart_snapshot_hash and conf.cart_snapshot_hash != current_snapshot_hash:
+            self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cart contents or dish prices have changed since preview. Please preview again.",
+            )
+
+        current_snapshot_hash = compute_cart_snapshot_hash(restaurant.id, items)
+        if conf.cart_snapshot_hash and conf.cart_snapshot_hash != current_snapshot_hash:
+            self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cart contents or dish prices have changed since preview. Please preview again.",
+            )
 
         if conf.requires_high_value_ack and not payload.confirm_high_value:
             self.db.rollback()
