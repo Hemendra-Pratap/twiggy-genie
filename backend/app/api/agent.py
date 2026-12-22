@@ -15,7 +15,7 @@ from app.agent.gemini_provider import GeminiProvider
 from app.agent.llm_provider import LLMConfigurationError, LLMProvider
 from app.agent.mcp_bridge import MCPClientBridge
 from app.agent.orchestrator import AgentOrchestrator
-from app.api.deps import bearer_scheme, get_current_user
+from app.api.deps import bearer_scheme, extract_request_token, get_current_user
 from app.database.session import get_db
 from app.models.conversation import Conversation
 from app.models.user import User
@@ -116,7 +116,7 @@ def send_message(
     llm: LLMProvider = Depends(get_llm_provider),
 ) -> AgentTurnResponse:
     conv = _get_user_conversation(db, current_user, conversation_id)
-    token = credentials.credentials if credentials else ""
+    token = extract_request_token(request, credentials) or ""
     orchestrator = AgentOrchestrator(
         db=db,
         llm=llm,
@@ -158,7 +158,7 @@ def stream_message(
     llm: LLMProvider = Depends(get_llm_provider),
 ) -> StreamingResponse:
     conv = _get_user_conversation(db, current_user, conversation_id)
-    token = credentials.credentials if credentials else ""
+    token = extract_request_token(request, credentials) or ""
     orchestrator = AgentOrchestrator(
         db=db,
         llm=llm,
