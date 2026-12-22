@@ -24,7 +24,7 @@ def _set_auth_cookie(response: Response, token: str) -> None:
         value=token,
         httponly=True,
         secure=settings.auth_cookie_secure,
-        samesite="lax",
+        samesite=settings.auth_cookie_samesite,
         max_age=settings.jwt_expire_minutes * 60,
         path="/",
     )

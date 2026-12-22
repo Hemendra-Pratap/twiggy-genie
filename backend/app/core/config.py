@@ -30,6 +30,14 @@ class Settings(BaseSettings):
     )
     auth_cookie_name: str = Field(default="twiggy_access_token")
     auth_cookie_secure: bool = Field(default=False)
+    auth_cookie_samesite: str = Field(default="lax")
+
+    @field_validator("cors_origins")
+    @classmethod
+    def validate_cors_origins(cls, v: list[str]) -> list[str]:
+        if "*" in v:
+            raise ValueError("Wildcard '*' CORS origin is forbidden with credentials")
+        return v
 
     @field_validator("app_env")
     @classmethod
