@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 import time
 from typing import Any
 
@@ -78,8 +79,11 @@ class GeminiProvider:
         )
         contents = self._to_gemini_contents(messages)
 
+        deadline = time.monotonic() + self.timeout_seconds
         last_exc: Exception | None = None
         for attempt in range(3):
+            if time.monotonic() >= deadline:
+                break
             try:
                 resp = self.client.models.generate_content(
                     model=self.model,
@@ -110,17 +114,24 @@ class GeminiProvider:
                 )
             except genai_errors.APIError as exc:
                 last_exc = exc
-                if getattr(exc, "code", None) in {429, 500, 502, 503, 504} and attempt < 2:
-                    time.sleep(1.0 * (attempt + 1))
-                    continue
-                raise LLMProviderError(f"Gemini API error ({getattr(exc, 'code', 'unknown')}): {exc}") from exc
+                code = getattr(exc, "code", None)
+                if code in {429, 500, 502, 503, 504} and attempt < 2:
+                    delay = (0.4 * (2**attempt)) + random.uniform(0.0, 0.2)
+                    if time.monotonic() + delay < deadline:
+                        time.sleep(delay)
+                        continue
+                raise LLMProviderError(f"Gemini API error ({code or 'unknown'})") from exc
             except (TimeoutError, ConnectionError) as exc:
                 last_exc = exc
                 if attempt < 2:
-                    time.sleep(0.5 * (attempt + 1))
-                    continue
+                    delay = (0.4 * (2**attempt)) + random.uniform(0.0, 0.2)
+                    if time.monotonic() + delay < deadline:
+                        time.sleep(delay)
+                        continue
             except Exception as exc:
-                raise LLMProviderError(f"Gemini request failed: {exc}") from exc
+                raise LLMProviderError(f"Gemini request failed: {type(exc).__name__}") from exc
 
-        raise LLMProviderError(f"Gemini request timed out or failed: {last_exc}")
+        raise LLMProviderError(
+            f"Gemini request exceeded deadline or retries ({type(last_exc).__name__ if last_exc else 'timeout'})"
+        )
 
