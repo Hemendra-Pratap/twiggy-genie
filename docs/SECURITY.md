@@ -18,7 +18,7 @@
 - **Redaction:** Raw `confirmation_token` values are redacted (`[REDACTED]`) before saving to `conversation_messages`.
 
 ## 4. Rate Limiting, Idempotency, SSRF & Observability
-- **Rate Limiting:** Configurable per-minute sliding-window limiter (`RATE_LIMIT_ENABLED`, `RATE_LIMIT_AUTH_PER_MINUTE`, `RATE_LIMIT_AI_PER_MINUTE`, `RATE_LIMIT_ORDER_PER_MINUTE`) returning `429` + `Retry-After`.
+- **Rate Limiting:** Configurable per-minute sliding-window limiter (`RATE_LIMIT_ENABLED`, `RATE_LIMIT_AUTH_PER_MINUTE`, `RATE_LIMIT_AI_PER_MINUTE`, `RATE_LIMIT_ORDER_PER_MINUTE`) returning `429` + `Retry-After`. *Limitation:* Current storage is process-local in-memory (`threading.Lock`); for multi-worker or multi-instance production deployments, back this interface with Redis (`INCR`/`EXPIRE` or sorted sets).
 - **Order Idempotency:** Optional `Idempotency-Key` header on `POST /api/v1/orders` backed by `UNIQUE (user_id, idempotency_key)` prevents duplicate orders on retries.
 - **SSRF Protection:** [`validate_external_url`](../backend/app/core/ssrf.py) blocks `localhost`, private/loopback/link-local/metadata IPs (`169.254.169.254`), and non-HTTP(S) schemes.
 - **Error Envelopes & Request IDs:** Centralized exception handlers attach `X-Request-ID` and structured `error.code` without leaking SQL/stack traces.

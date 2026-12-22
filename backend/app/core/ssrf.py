@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import ipaddress
 import socket
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
+
+import httpx
 
 
 class SSRFBlockedError(ValueError):
@@ -64,3 +66,29 @@ def validate_external_url(url: str, *, resolve_dns: bool = True) -> str:
                 raise SSRFBlockedError(f"Hostname resolves to disallowed IP: {addr}")
 
     return url
+
+
+def safe_fetch_url(
+    url: str,
+    *,
+    max_redirects: int = 3,
+    timeout_seconds: float = 5.0,
+    client: httpx.Client | None = None,
+) -> httpx.Response:
+    """Fetch an external URL safely, re-validating every redirect target."""
+    current = validate_external_url(url)
+    owns_client = client is None
+    http = client or httpx.Client(follow_redirects=False, timeout=timeout_seconds)
+    try:
+        for _ in range(max_redirects + 1):
+            resp = http.get(current, follow_redirects=False)
+            if resp.is_redirect and "location" in resp.headers:
+                current = validate_external_url(
+                    urljoin(current, resp.headers["location"])
+                )
+                continue
+            return resp
+        raise SSRFBlockedError("Too many redirects")
+    finally:
+        if owns_client:
+            http.close()

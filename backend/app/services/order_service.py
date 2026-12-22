@@ -141,17 +141,32 @@ class OrderService:
             confirmation_expires_at=expires_at,
         )
 
+    def _get_order_by_idempotency(
+        self, user_id: uuid.UUID, idempotency_key: str
+    ) -> Order | None:
+        return self.db.scalar(
+            select(Order)
+            .options(joinedload(Order.items))
+            .where(
+                Order.user_id == user_id,
+                Order.idempotency_key == idempotency_key,
+            )
+        )
+
     def place_order(self, user: User, payload: PlaceOrderRequest) -> Order:
         if payload.idempotency_key:
-            existing_order = self.db.scalar(
-                select(Order)
-                .options(joinedload(Order.items))
-                .where(
-                    Order.user_id == user.id,
-                    Order.idempotency_key == payload.idempotency_key,
-                )
+            existing_order = self._get_order_by_idempotency(
+                user.id, payload.idempotency_key
             )
             if existing_order is not None:
+                if (
+                    payload.delivery_address
+                    and existing_order.delivery_address != payload.delivery_address
+                ):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Idempotency-Key cannot be reused with a different delivery address",
+                    )
                 return existing_order
 
         token_hash = hash_confirmation_token(payload.confirmation_token)
@@ -171,6 +186,12 @@ class OrderService:
         result = self.db.execute(upd)
         if result.rowcount == 0:
             self.db.rollback()
+            if payload.idempotency_key:
+                concurrent_order = self._get_order_by_idempotency(
+                    user.id, payload.idempotency_key
+                )
+                if concurrent_order is not None:
+                    return concurrent_order
             existing = self.db.scalar(
                 select(OrderConfirmation).where(
                     OrderConfirmation.confirmation_token == token_hash
