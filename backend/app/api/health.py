@@ -18,8 +18,9 @@ class HealthResponse(BaseModel):
 
 
 @router.get("/health", response_model=HealthResponse)
+@router.get("/health/ready", response_model=HealthResponse)
 def health_check() -> JSONResponse:
-    """Check application and database health without exposing secrets."""
+    """Readiness probe: check application and database connectivity."""
     settings = get_settings()
     try:
         check_database_connection()
@@ -38,3 +39,9 @@ def health_check() -> JSONResponse:
         database=db_status,
     )
     return JSONResponse(status_code=http_status, content=payload.model_dump())
+
+
+@router.get("/health/live")
+def liveness_check() -> dict[str, str]:
+    """Liveness probe: confirm the FastAPI process is responsive."""
+    return {"status": "alive"}

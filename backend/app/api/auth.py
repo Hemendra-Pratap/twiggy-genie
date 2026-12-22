@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.rate_limit import rate_limit_dependency
 from app.database.session import get_db
 from app.schemas.auth import (
     EvalTokenRequest,
@@ -34,6 +35,7 @@ def _set_auth_cookie(response: Response, token: str) -> None:
     "/register",
     response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit_dependency("auth_register", "rate_limit_auth_per_minute"))],
 )
 def register(
     payload: RegisterRequest,
@@ -44,7 +46,11 @@ def register(
     return UserResponse.model_validate(user)
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    dependencies=[Depends(rate_limit_dependency("auth_login", "rate_limit_auth_per_minute"))],
+)
 def login(
     payload: LoginRequest,
     response: Response,

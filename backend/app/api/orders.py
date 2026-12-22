@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Header, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.core.rate_limit import rate_limit_dependency
 from app.database.session import get_db
 from app.models.user import User
 from app.schemas.order import (
@@ -23,7 +24,11 @@ from app.services.order_service import OrderService
 router = APIRouter(prefix="/orders", tags=["orders"])
 
 
-@router.post("/preview", response_model=OrderPreviewResponse)
+@router.post(
+    "/preview",
+    response_model=OrderPreviewResponse,
+    dependencies=[Depends(rate_limit_dependency("order_preview", "rate_limit_order_per_minute"))],
+)
 def preview_order(
     payload: OrderPreviewRequest = OrderPreviewRequest(),
     current_user: User = Depends(get_current_user),
@@ -33,13 +38,21 @@ def preview_order(
     return OrderService(db).preview_order(current_user, payload)
 
 
-@router.post("", response_model=OrderResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=OrderResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit_dependency("order_place", "rate_limit_order_per_minute"))],
+)
 def place_order(
     payload: PlaceOrderRequest,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=128),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> OrderResponse:
     """Place an order after atomically consuming a valid confirmation token."""
+    if idempotency_key and not payload.idempotency_key:
+        payload = payload.model_copy(update={"idempotency_key": idempotency_key})
     order = OrderService(db).place_order(current_user, payload)
     return OrderResponse.model_validate(order)
 

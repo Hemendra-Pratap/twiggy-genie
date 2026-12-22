@@ -142,6 +142,18 @@ class OrderService:
         )
 
     def place_order(self, user: User, payload: PlaceOrderRequest) -> Order:
+        if payload.idempotency_key:
+            existing_order = self.db.scalar(
+                select(Order)
+                .options(joinedload(Order.items))
+                .where(
+                    Order.user_id == user.id,
+                    Order.idempotency_key == payload.idempotency_key,
+                )
+            )
+            if existing_order is not None:
+                return existing_order
+
         token_hash = hash_confirmation_token(payload.confirmation_token)
         now = datetime.now(timezone.utc)
 
@@ -235,6 +247,7 @@ class OrderService:
             total_amount=int(subtotal),
             estimated_delivery_minutes=eta.total_eta_minutes,
             delivery_address=address,
+            idempotency_key=payload.idempotency_key,
             placed_at=now,
         )
         self.db.add(order)

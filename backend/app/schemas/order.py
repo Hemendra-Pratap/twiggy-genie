@@ -40,6 +40,7 @@ class PlaceOrderRequest(BaseModel):
     confirmation_token: str = Field(min_length=10, max_length=256)
     delivery_address: str | None = Field(default=None, max_length=500)
     confirm_high_value: bool = False
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class CancelOrderRequest(BaseModel):

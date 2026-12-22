@@ -14,6 +14,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import UUID
@@ -42,6 +43,7 @@ class Order(Base):
             "estimated_delivery_minutes IS NULL OR estimated_delivery_minutes > 0",
             name="eta_positive",
         ),
+        UniqueConstraint("user_id", "idempotency_key", name="uq_orders_user_idempotency"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -67,6 +69,7 @@ class Order(Base):
         Integer, nullable=True
     )
     delivery_address: Mapped[str] = mapped_column(Text, nullable=False)
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
     cancellation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     placed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

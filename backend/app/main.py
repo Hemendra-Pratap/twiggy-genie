@@ -1,6 +1,9 @@
 """FastAPI application entry point for Twiggy Genie."""
 
 from contextlib import asynccontextmanager
+import logging
+import time
+import uuid
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,8 +17,12 @@ from app.api.orders import router as orders_router
 from app.api.restaurants import router as restaurants_router
 from app.api.users import router as users_router
 from app.core.config import get_settings
+from app.core.errors import register_exception_handlers
+from app.core.logging_config import configure_logging, reset_request_id, set_request_id
 from app.mcp.auth import MCPAuthMiddleware
 from app.mcp.server import mcp, set_fastapi_app
+
+logger = logging.getLogger("twiggy.http")
 
 
 @asynccontextmanager
@@ -28,6 +35,7 @@ async def lifespan(_app: FastAPI):
 
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
+    configure_logging()
     settings = get_settings()
     app = FastAPI(
         title=settings.app_name,
@@ -35,6 +43,7 @@ def create_app() -> FastAPI:
         version="0.1.0",
         lifespan=lifespan,
     )
+    register_exception_handlers(app)
     set_fastapi_app(app)
     app.add_middleware(
         CORSMiddleware,
@@ -57,10 +66,26 @@ def create_app() -> FastAPI:
     app.mount("/mcp", mcp_asgi)
 
     @app.middleware("http")
-    async def normalize_mcp_path(request, call_next):
+    async def request_context_and_mcp_path(request, call_next):
+        req_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:16]
+        token = set_request_id(req_id)
+        t0 = time.perf_counter()
         if request.scope["path"] == "/mcp":
             request.scope["path"] = "/mcp/"
-        return await call_next(request)
+        try:
+            response = await call_next(request)
+            response.headers["X-Request-ID"] = req_id
+            duration_ms = round((time.perf_counter() - t0) * 1000, 2)
+            logger.info(
+                "%s %s -> %s (%.2f ms)",
+                request.method,
+                request.url.path,
+                response.status_code,
+                duration_ms,
+            )
+            return response
+        finally:
+            reset_request_id(token)
 
     return app
 

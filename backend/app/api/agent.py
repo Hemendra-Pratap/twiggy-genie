@@ -16,6 +16,7 @@ from app.agent.llm_provider import LLMConfigurationError, LLMProvider
 from app.agent.mcp_bridge import MCPClientBridge
 from app.agent.orchestrator import AgentOrchestrator
 from app.api.deps import bearer_scheme, extract_request_token, get_current_user
+from app.core.rate_limit import rate_limit_dependency
 from app.database.session import get_db
 from app.models.conversation import Conversation
 from app.models.user import User
@@ -105,6 +106,7 @@ def get_conversation(
 @router.post(
     "/conversations/{conversation_id}/messages",
     response_model=AgentTurnResponse,
+    dependencies=[Depends(rate_limit_dependency("agent_msg", "rate_limit_ai_per_minute"))],
 )
 def send_message(
     conversation_id: uuid.UUID,
@@ -147,7 +149,10 @@ def send_message(
     )
 
 
-@router.post("/conversations/{conversation_id}/stream")
+@router.post(
+    "/conversations/{conversation_id}/stream",
+    dependencies=[Depends(rate_limit_dependency("agent_stream", "rate_limit_ai_per_minute"))],
+)
 def stream_message(
     conversation_id: uuid.UUID,
     payload: SendMessageRequest,

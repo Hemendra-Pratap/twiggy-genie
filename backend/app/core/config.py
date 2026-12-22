@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     auth_cookie_name: str = Field(default="twiggy_access_token")
     auth_cookie_secure: bool = Field(default=False)
     auth_cookie_samesite: str = Field(default="lax")
+    rate_limit_enabled: bool = Field(default=True)
+    rate_limit_auth_per_minute: int = Field(default=20, ge=1)
+    rate_limit_ai_per_minute: int = Field(default=30, ge=1)
+    rate_limit_order_per_minute: int = Field(default=20, ge=1)
+    trust_proxy_headers: bool = Field(default=False)
 
     @field_validator("cors_origins")
     @classmethod
