@@ -17,9 +17,9 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.drop_constraint("ck_orders_order_status_valid", "orders", type_="check")
+    op.drop_constraint(op.f("ck_orders_order_status_valid"), "orders", type_="check")
     op.create_check_constraint(
-        "ck_orders_order_status_valid",
+        op.f("ck_orders_order_status_valid"),
         "orders",
         "status IN ('PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED')",
     )
@@ -60,9 +60,9 @@ def downgrade() -> None:
     op.drop_column("orders", "accepted_at")
     op.drop_column("orders", "placed_at")
     op.drop_column("orders", "cancellation_reason")
-    op.drop_constraint("ck_orders_order_status_valid", "orders", type_="check")
+    op.drop_constraint(op.f("ck_orders_order_status_valid"), "orders", type_="check")
     op.create_check_constraint(
-        "ck_orders_order_status_valid",
+        op.f("ck_orders_order_status_valid"),
         "orders",
         "status IN ('pending', 'confirmed', 'preparing', 'out_for_delivery', 'delivered', 'cancelled')",
     )
