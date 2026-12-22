@@ -24,6 +24,7 @@ class ToolCallRequest:
 class LLMResponse:
     text: str | None = None
     tool_calls: list[ToolCallRequest] = field(default_factory=list)
+    usage: dict[str, int] | None = None
 
 
 class LLMProvider(Protocol):

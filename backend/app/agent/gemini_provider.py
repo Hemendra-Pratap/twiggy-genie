@@ -6,6 +6,7 @@ import time
 from typing import Any
 
 from google import genai
+from google.genai import errors as genai_errors
 from google.genai import types
 
 from app.agent.llm_provider import (
@@ -45,7 +46,7 @@ class GeminiProvider:
             types.FunctionDeclaration(
                 name=t["name"],
                 description=t.get("description", ""),
-                parameters=t.get("parameters", {"type": "object", "properties": {}}),
+                parameters_json_schema=t.get("parameters", {"type": "object", "properties": {}}),
             )
             for t in tools
         ]
@@ -78,7 +79,7 @@ class GeminiProvider:
         contents = self._to_gemini_contents(messages)
 
         last_exc: Exception | None = None
-        for attempt in range(2):
+        for attempt in range(3):
             try:
                 resp = self.client.models.generate_content(
                     model=self.model,
@@ -94,14 +95,29 @@ class GeminiProvider:
                                 arguments=dict(fc.args) if fc.args else {},
                             )
                         )
+                usage = None
+                if getattr(resp, "usage_metadata", None) is not None:
+                    um = resp.usage_metadata
+                    usage = {
+                        "prompt_tokens": int(getattr(um, "prompt_token_count", 0) or 0),
+                        "completion_tokens": int(getattr(um, "candidates_token_count", 0) or 0),
+                        "total_tokens": int(getattr(um, "total_token_count", 0) or 0),
+                    }
                 return LLMResponse(
                     text=resp.text if not tool_calls else None,
                     tool_calls=tool_calls,
+                    usage=usage,
                 )
+            except genai_errors.APIError as exc:
+                last_exc = exc
+                if getattr(exc, "code", None) in {429, 500, 502, 503, 504} and attempt < 2:
+                    time.sleep(1.0 * (attempt + 1))
+                    continue
+                raise LLMProviderError(f"Gemini API error ({getattr(exc, 'code', 'unknown')}): {exc}") from exc
             except (TimeoutError, ConnectionError) as exc:
                 last_exc = exc
-                if attempt == 0:
-                    time.sleep(0.5)
+                if attempt < 2:
+                    time.sleep(0.5 * (attempt + 1))
                     continue
             except Exception as exc:
                 raise LLMProviderError(f"Gemini request failed: {exc}") from exc
