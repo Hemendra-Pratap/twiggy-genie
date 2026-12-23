@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
-ALLOWED_DIETS = {"veg", "jain", "eggetarian", "nonveg"}
+ALLOWED_DIETS = {"veg", "jain", "eggetarian", "nonveg", "everything"}
 
 
 class RegisterRequest(BaseModel):
@@ -45,7 +45,7 @@ class TokenResponse(BaseModel):
 
 
 class EvalTokenRequest(BaseModel):
-    diet: Literal["veg", "jain", "eggetarian", "nonveg"]
+    diet: Literal["veg", "jain", "eggetarian", "nonveg", "everything"]
     allergens: list[str] = Field(default_factory=list)
     city: str = Field(min_length=1, max_length=64)
     budget: int = Field(gt=0)

@@ -23,7 +23,7 @@ const registerSchema = z
     confirmPassword: z.string().min(1, "Confirm your password"),
     full_name: z.string().optional(),
     city: z.string().min(1),
-    dietary_preference: z.enum(["veg", "jain", "eggetarian", "nonveg"]),
+    dietary_preference: z.enum(["veg", "jain", "eggetarian", "nonveg", "everything"]),
     default_budget: z.number().int().positive().optional(),
   })
   .refine((d) => d.password === d.confirmPassword, {
@@ -177,6 +177,7 @@ function RegisterFormContent() {
                 <option value="jain">Jain</option>
                 <option value="eggetarian">Eggetarian</option>
                 <option value="nonveg">Non-Veg</option>
+                <option value="everything">Everything</option>
               </select>
             </div>
           </div>

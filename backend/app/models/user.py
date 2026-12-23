@@ -76,6 +76,10 @@ class UserProfile(Base):
             "default_budget IS NULL OR default_budget > 0",
             name="default_budget_positive",
         ),
+        CheckConstraint(
+            "dietary_preference IS NULL OR dietary_preference IN ('veg', 'jain', 'eggetarian', 'nonveg', 'everything')",
+            name="dietary_preference_valid",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(

@@ -44,17 +44,20 @@ def validate_dish_against_profile(dish: Dish, profile: UserProfile | None) -> No
         return
 
     diet = (profile.dietary_preference or "").strip().lower()
-    if diet == "veg" and dish.veg_type != "veg":
+    if diet == "everything":
+        # Everything permits veg, Jain, egg, and non-veg dishes; allergen checks still apply below.
+        pass
+    elif diet == "veg" and dish.veg_type != "veg":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Dish '{dish.name}' ({dish.veg_type}) violates your vegetarian dietary preference",
         )
-    if diet == "jain" and (not dish.jain_friendly or dish.veg_type != "veg"):
+    elif diet == "jain" and (not dish.jain_friendly or dish.veg_type != "veg"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Dish '{dish.name}' is not Jain-friendly",
         )
-    if diet == "eggetarian" and dish.veg_type not in {"veg", "egg"}:
+    elif diet == "eggetarian" and dish.veg_type not in {"veg", "egg"}:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Dish '{dish.name}' ({dish.veg_type}) violates your eggetarian dietary preference",

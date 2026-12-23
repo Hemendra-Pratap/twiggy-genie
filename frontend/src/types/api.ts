@@ -1,4 +1,4 @@
-export type DietType = "veg" | "jain" | "eggetarian" | "nonveg";
+export type DietType = "veg" | "jain" | "eggetarian" | "nonveg" | "everything";
 
 export interface UserProfile {
   id: string;

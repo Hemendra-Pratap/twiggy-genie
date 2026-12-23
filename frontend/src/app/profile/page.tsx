@@ -10,11 +10,11 @@ import type { DietType } from "@/types/api";
 export default function ProfilePage() {
   const qc = useQueryClient();
   const { data: user, isLoading } = useCurrentUser();
-  const [fullName, setFullName] = useState("");
-  const [address, setAddress] = useState("");
-  const [city, setCity] = useState("Bengaluru");
-  const [diet, setDiet] = useState<DietType>("veg");
-  const [budget, setBudget] = useState("500");
+  const [fullName, setFullName] = useState<string | null>(null);
+  const [address, setAddress] = useState<string | null>(null);
+  const [city, setCity] = useState<string | null>(null);
+  const [diet, setDiet] = useState<DietType | null>(null);
+  const [budget, setBudget] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
   if (isLoading) {
@@ -37,15 +37,19 @@ export default function ProfilePage() {
     );
   }
 
+  const effectiveCity = city ?? user.profile?.city ?? "Bengaluru";
+  const effectiveDiet = diet ?? user.profile?.dietary_preference ?? "veg";
+  const effectiveBudget = budget ?? String(user.profile?.default_budget ?? 500);
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSavedMsg(null);
     await authService.updateProfile({
-      full_name: fullName || user?.profile?.full_name || null,
-      address: address || user?.profile?.address || null,
-      city,
-      dietary_preference: diet,
-      default_budget: Number(budget) || 500,
+      full_name: fullName ?? user?.profile?.full_name ?? null,
+      address: address ?? user?.profile?.address ?? null,
+      city: effectiveCity,
+      dietary_preference: effectiveDiet,
+      default_budget: Number(effectiveBudget) || 500,
     });
     await qc.invalidateQueries({ queryKey: QUERY_KEYS.me });
     setSavedMsg("Profile updated.");
@@ -95,7 +99,7 @@ export default function ProfilePage() {
             </label>
             <select
               id="prof-city"
-              defaultValue={user.profile?.city || "Bengaluru"}
+              value={effectiveCity}
               onChange={(e) => setCity(e.target.value)}
               className="mt-1 w-full rounded-xl border border-[#F3E9DC] bg-[#FFFCF7] px-2.5 py-2 text-sm"
             >
@@ -114,7 +118,7 @@ export default function ProfilePage() {
             </label>
             <select
               id="prof-diet"
-              defaultValue={user.profile?.dietary_preference || "veg"}
+              value={effectiveDiet}
               onChange={(e) => setDiet(e.target.value as DietType)}
               className="mt-1 w-full rounded-xl border border-[#F3E9DC] bg-[#FFFCF7] px-2.5 py-2 text-sm"
             >
@@ -122,6 +126,7 @@ export default function ProfilePage() {
               <option value="jain">Jain</option>
               <option value="eggetarian">Eggetarian</option>
               <option value="nonveg">Non-Veg</option>
+              <option value="everything">Everything</option>
             </select>
           </div>
           <div>
@@ -131,7 +136,7 @@ export default function ProfilePage() {
             <input
               id="prof-budget"
               type="number"
-              defaultValue={user.profile?.default_budget || 500}
+              value={effectiveBudget}
               onChange={(e) => setBudget(e.target.value)}
               className="mt-1 w-full rounded-xl border border-[#F3E9DC] bg-[#FFFCF7] px-3 py-2 text-sm"
             />

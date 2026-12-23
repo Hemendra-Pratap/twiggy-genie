@@ -498,8 +498,11 @@ export default function GeniePage() {
                     Namaste! I&apos;m Genie. Tell me what you&apos;re craving today.
                   </p>
                   <p className="mt-1 text-xs text-[#76675B]">
-                    Profile: {user.profile?.dietary_preference || "any diet"} ·{" "}
-                    {user.profile?.city || selectedCity}
+                    Profile:{" "}
+                    {user.profile?.dietary_preference === "everything"
+                      ? "Everything (no diet restriction)"
+                      : user.profile?.dietary_preference || "any diet"}{" "}
+                    · {user.profile?.city || selectedCity}
                   </p>
                 </div>
                 <div className="flex flex-wrap justify-center gap-2">
