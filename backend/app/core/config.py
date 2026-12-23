@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = Field(default=None)
     gemini_model: str = Field(default="gemini-2.5-flash")
     llm_timeout_seconds: int = Field(default=30, ge=5, le=120)
+    llm_fallback_enabled: bool = Field(default=True)
+    groq_api_key: str | None = Field(default=None)
+    groq_model: str = Field(default="llama-3.3-70b-versatile")
+    openrouter_api_key: str | None = Field(default=None)
+    openrouter_model: str = Field(default="google/gemini-2.0-flash-001")
     cors_origins: list[str] = Field(
         default=["http://localhost:3000", "http://127.0.0.1:3000"]
     )

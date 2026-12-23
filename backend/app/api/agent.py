@@ -11,7 +11,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
-from app.agent.gemini_provider import GeminiProvider
+from app.agent.fallback_providers import build_llm_provider
 from app.agent.llm_provider import LLMConfigurationError, LLMProvider
 from app.agent.mcp_bridge import MCPClientBridge
 from app.agent.orchestrator import AgentOrchestrator
@@ -34,7 +34,7 @@ router = APIRouter(prefix="/agent", tags=["agent"])
 def get_llm_provider() -> LLMProvider:
     """Dependency returning the configured LLMProvider (overridable in tests)."""
     try:
-        return GeminiProvider()
+        return build_llm_provider()
     except LLMConfigurationError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
