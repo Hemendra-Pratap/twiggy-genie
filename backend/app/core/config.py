@@ -37,12 +37,23 @@ class Settings(BaseSettings):
     rate_limit_order_per_minute: int = Field(default=20, ge=1)
     trust_proxy_headers: bool = Field(default=False)
 
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, v: object) -> object:
+        if isinstance(v, str):
+            raw = v.strip()
+            if raw.startswith("["):
+                return v
+            return [item.strip().rstrip("/") for item in raw.split(",") if item.strip()]
+        return v
+
     @field_validator("cors_origins")
     @classmethod
     def validate_cors_origins(cls, v: list[str]) -> list[str]:
-        if "*" in v:
+        cleaned = [origin.strip().rstrip("/") for origin in v if origin.strip()]
+        if "*" in cleaned:
             raise ValueError("Wildcard '*' CORS origin is forbidden with credentials")
-        return v
+        return cleaned
 
     @field_validator("app_env")
     @classmethod
