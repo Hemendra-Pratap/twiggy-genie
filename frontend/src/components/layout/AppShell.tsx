@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { QUERY_KEYS, useCart, useCurrentUser } from "@/hooks/use-commerce";
+import { buildLoginUrl } from "@/lib/auth-redirect";
 import { authService } from "@/services/auth";
 import { useUIStore } from "@/stores/ui-store";
 import { CartContent } from "@/components/cart/CartContent";
@@ -35,7 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const { data: user } = useCurrentUser();
   const { data: cart } = useCart(Boolean(user));
-  const { openCart, selectedCity, setSelectedCity } = useUIStore();
+  const { openCart, selectedCity, setSelectedCity, setPendingPrompt } = useUIStore();
 
   const city = user?.profile?.city || selectedCity;
   const cartCount = cart?.total_items ?? 0;
@@ -48,9 +49,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   async function handleLogout() {
     await authService.logout();
+    setPendingPrompt(null);
     qc.setQueryData(QUERY_KEYS.me, null);
     qc.removeQueries({ queryKey: QUERY_KEYS.cart });
     qc.removeQueries({ queryKey: QUERY_KEYS.orders });
+    qc.removeQueries({ queryKey: QUERY_KEYS.conversations });
     router.push("/");
   }
 
@@ -156,7 +159,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   Try Demo
                 </button>
                 <Link
-                  href="/login"
+                  href={buildLoginUrl(pathname)}
                   className="rounded-xl bg-[#F47721] px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#D85D12]"
                 >
                   Sign in
@@ -202,7 +205,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     Try Demo
                   </button>
                   <Link
-                    href="/login"
+                    href={buildLoginUrl(pathname)}
                     onClick={() => setMobileMenuOpen(false)}
                     className="flex-1 rounded-xl bg-[#F47721] px-3 py-2 text-center text-xs font-semibold text-white"
                   >

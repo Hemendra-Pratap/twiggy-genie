@@ -66,7 +66,7 @@ export default function CheckoutPage() {
           Sign in to checkout
         </h1>
         <Link
-          href="/login"
+          href="/login?returnTo=%2Fcheckout"
           className="mt-5 inline-block rounded-xl bg-[#F47721] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#D85D12]"
         >
           Sign in

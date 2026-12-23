@@ -20,6 +20,7 @@ import { QUERY_KEYS, useCurrentUser } from "@/hooks/use-commerce";
 import { authService } from "@/services/auth";
 import { restaurantService } from "@/services/restaurants";
 import { useUIStore } from "@/stores/ui-store";
+import { RestaurantImage } from "@/components/shared/RestaurantImage";
 
 const CUISINE_SHORTCUTS = [
   "North Indian",
@@ -244,30 +245,40 @@ export default function HomePage() {
               <Link
                 key={r.id}
                 href={`/discover/${r.id}`}
-                className="group flex flex-col justify-between rounded-2xl border border-[#F3E9DC] bg-white p-5 transition-all hover:border-[#F47721] hover:shadow-sm"
+                className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-[#F3E9DC] bg-white transition-all hover:border-[#F47721] hover:shadow-sm"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#F47721]">
-                      {r.cuisine} · {r.city}
-                    </span>
-                    <h3 className="mt-1 font-display text-lg font-bold text-[#29231F] group-hover:text-[#D85D12]">
-                      {r.name}
-                    </h3>
-                  </div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#F5B544]/20 px-2.5 py-0.5 text-xs font-bold text-[#B76A17] tabular-nums">
-                    <Star className="h-3 w-3 fill-[#F5B544] text-[#F5B544]" />
-                    {r.rating}
-                  </span>
+                <div className="relative h-32 w-full overflow-hidden bg-[#F3E9DC]">
+                  <RestaurantImage
+                    restaurantId={r.id}
+                    cuisine={r.cuisine}
+                    alt={`Representative food photography for ${r.cuisine}`}
+                    className="object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
                 </div>
-                <div className="mt-4 flex items-center justify-between border-t border-[#F3E9DC] pt-3 text-xs font-medium text-[#76675B]">
-                  <span className="tabular-nums">{"₹".repeat(r.price_band)}</span>
-                  {r.eta && (
-                    <span className="inline-flex items-center gap-1 tabular-nums">
-                      <Clock className="h-3.5 w-3.5 text-[#F47721]" />
-                      ~{r.eta.total_eta_minutes}m simulated ETA
+                <div className="flex flex-1 flex-col justify-between p-5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#F47721]">
+                        {r.cuisine} · {r.city}
+                      </span>
+                      <h3 className="mt-1 font-display text-lg font-bold text-[#29231F] group-hover:text-[#D85D12]">
+                        {r.name}
+                      </h3>
+                    </div>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#F5B544]/20 px-2.5 py-0.5 text-xs font-bold text-[#B76A17] tabular-nums">
+                      <Star className="h-3 w-3 fill-[#F5B544] text-[#F5B544]" />
+                      {r.rating}
                     </span>
-                  )}
+                  </div>
+                  <div className="mt-4 flex items-center justify-between border-t border-[#F3E9DC] pt-3 text-xs font-medium text-[#76675B]">
+                    <span className="tabular-nums">{"₹".repeat(r.price_band)}</span>
+                    {r.eta && (
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <Clock className="h-3.5 w-3.5 text-[#F47721]" />
+                        ~{r.eta.total_eta_minutes}m simulated ETA
+                      </span>
+                    )}
+                  </div>
                 </div>
               </Link>
             ))}

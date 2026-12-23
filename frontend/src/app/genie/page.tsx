@@ -54,15 +54,17 @@ export default function GeniePage() {
 
   const [activeId, setActiveId] = useState<string | null>(null);
   const [input, setInput] = useState("");
+  const [pendingUserMessage, setPendingUserMessage] = useState<string | null>(null);
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
   const [streamingText, setStreamingText] = useState("");
   const [toolTrace, setToolTrace] = useState<ToolTraceItem[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const sendingRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
-  const effectiveActiveId = activeId ?? conversations?.[0]?.id ?? null;
+  const effectiveActiveId = activeId;
 
   const { data: activeConv } = useQuery({
     queryKey: QUERY_KEYS.conversation(effectiveActiveId || ""),
@@ -72,7 +74,7 @@ export default function GeniePage() {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [activeConv?.messages.length, streamingText, toolTrace.length, errorMsg]);
+  }, [activeConv?.messages.length, pendingUserMessage, streamingText, toolTrace.length, errorMsg]);
 
   useEffect(() => {
     if (user && pendingPrompt && !isStreaming) {
@@ -95,10 +97,12 @@ export default function GeniePage() {
 
   async function sendMessage(text: string) {
     const trimmed = text.trim();
-    if (!trimmed || isStreaming) return;
+    if (!trimmed || sendingRef.current || isStreaming) return;
+    sendingRef.current = true;
     setErrorMsg(null);
     setLastFailedPrompt(null);
     setInput("");
+    setPendingUserMessage(trimmed);
     setStreamingText("");
     setToolTrace([]);
     setIsStreaming(true);
@@ -149,6 +153,7 @@ export default function GeniePage() {
           } else if (ev.event === "message_delta") {
             setStreamingText((prev) => prev + String(ev.data.text || ""));
           } else if (ev.event === "error") {
+            setStreamingText("");
             setErrorMsg(String(ev.data.detail || "Agent error"));
             setLastFailedPrompt(trimmed);
           } else if (ev.event === "message_complete") {
@@ -160,11 +165,13 @@ export default function GeniePage() {
         controller.signal
       );
     } catch (err) {
+      setStreamingText("");
       setErrorMsg(
         err instanceof Error ? err.message : "Failed to communicate with Genie"
       );
       setLastFailedPrompt(trimmed);
     } finally {
+      sendingRef.current = false;
       setIsStreaming(false);
       abortRef.current = null;
       if (convId) {
@@ -172,6 +179,7 @@ export default function GeniePage() {
           queryKey: QUERY_KEYS.conversation(convId),
         });
       }
+      setPendingUserMessage(null);
     }
   }
 
@@ -203,7 +211,7 @@ export default function GeniePage() {
             Start Demo Session
           </button>
           <Link
-            href="/login"
+            href="/login?returnTo=%2Fgenie"
             className="rounded-xl bg-[#F47721] px-5 py-2 text-sm font-semibold text-white hover:bg-[#D85D12]"
           >
             Sign in
@@ -318,6 +326,17 @@ export default function GeniePage() {
               </div>
             ))}
 
+            {pendingUserMessage &&
+              !activeConv?.messages.some(
+                (m) => m.role === "user" && m.content === pendingUserMessage
+              ) && (
+                <div className="flex justify-end">
+                  <div className="max-w-[85%] rounded-2xl bg-[#F47721] px-4 py-3 text-sm leading-relaxed text-white shadow-sm">
+                    <p className="whitespace-pre-wrap">{pendingUserMessage}</p>
+                  </div>
+                </div>
+              )}
+
             {toolTrace.length > 0 && (
               <div className="space-y-1.5 rounded-2xl border border-[#F3E9DC] bg-white p-3.5 text-xs">
                 {toolTrace.map((t, idx) => (
@@ -333,6 +352,15 @@ export default function GeniePage() {
                     <span className="font-medium">{t.label}</span>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {isStreaming && !streamingText && !errorMsg && (
+              <div className="flex justify-start">
+                <div className="inline-flex items-center gap-2 rounded-2xl border border-[#F3E9DC] bg-white px-4 py-3 text-sm text-[#76675B]">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#F47721]" />
+                  <span>Genie is thinking...</span>
+                </div>
               </div>
             )}
 

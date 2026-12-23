@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
@@ -20,9 +20,11 @@ import {
   useCurrentUser,
 } from "@/hooks/use-commerce";
 import { orderService } from "@/services/orders";
+import { buildLoginUrl } from "@/lib/auth-redirect";
 import type { OrderPreview } from "@/types/api";
 
 export function CartContent({ onNavigate }: { onNavigate?: () => void }) {
+  const pathname = usePathname();
   const router = useRouter();
   const qc = useQueryClient();
   const { data: user } = useCurrentUser();
@@ -87,7 +89,7 @@ export function CartContent({ onNavigate }: { onNavigate?: () => void }) {
               type="button"
               onClick={() => {
                 onNavigate?.();
-                router.push("/login");
+                router.push(buildLoginUrl(pathname));
               }}
               className="mt-4 w-full rounded-xl bg-[#F47721] px-4 py-2 text-sm font-semibold text-white hover:bg-[#D85D12]"
             >

@@ -1,11 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Clock, Info, Search, Star } from "lucide-react";
+import { RestaurantImage } from "@/components/shared/RestaurantImage";
 import { restaurantService } from "@/services/restaurants";
 import { useUIStore } from "@/stores/ui-store";
 
@@ -235,10 +235,10 @@ export default function DiscoverPage() {
               >
                 <div>
                   <div className="relative h-36 w-full overflow-hidden bg-[#F3E9DC]">
-                    <Image
-                      src="/images/cuisine-indian-spread.jpg"
+                    <RestaurantImage
+                      restaurantId={r.id}
+                      cuisine={r.cuisine}
                       alt={`Representative food photography for ${r.cuisine}`}
-                      fill
                       className="object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                     <span

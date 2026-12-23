@@ -1,12 +1,13 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Check, Clock, Flame, Plus, Star } from "lucide-react";
+import { RestaurantImage } from "@/components/shared/RestaurantImage";
 import { useCartMutations, useCurrentUser } from "@/hooks/use-commerce";
+import { buildLoginUrl } from "@/lib/auth-redirect";
 import { restaurantService } from "@/services/restaurants";
 
 export default function RestaurantDetailPage() {
@@ -51,7 +52,7 @@ export default function RestaurantDetailPage() {
   async function handleAdd(dishId: string) {
     setCartFeedback(null);
     if (!user) {
-      router.push("/login");
+      router.push(buildLoginUrl(`/discover/${restaurantId}`));
       return;
     }
     try {
@@ -95,11 +96,12 @@ export default function RestaurantDetailPage() {
 
       <div className="overflow-hidden rounded-2xl border border-[#F3E9DC] bg-white">
         <div className="relative h-44 w-full bg-[#F3E9DC] sm:h-52">
-          <Image
-            src="/images/cuisine-indian-spread.jpg"
+          <RestaurantImage
+            restaurantId={restaurant.id}
+            cuisine={restaurant.cuisine}
             alt={`Representative imagery for ${restaurant.name}`}
-            fill
             className="object-cover"
+            sizes="100vw"
           />
         </div>
         <div className="flex flex-wrap items-start justify-between gap-4 p-6">

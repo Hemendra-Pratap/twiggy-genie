@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Flame } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { QUERY_KEYS } from "@/hooks/use-commerce";
+import { buildLoginUrl, getSafeReturnPath } from "@/lib/auth-redirect";
 import { authService } from "@/services/auth";
 
 const registerSchema = z
@@ -32,8 +33,10 @@ const registerSchema = z
 
 type RegisterForm = z.infer<typeof registerSchema>;
 
-export default function RegisterPage() {
+function RegisterFormContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const returnTo = getSafeReturnPath(searchParams.get("returnTo"), "/");
   const qc = useQueryClient();
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -59,7 +62,7 @@ export default function RegisterPage() {
       });
       await authService.login({ email: values.email, password: values.password });
       await qc.invalidateQueries({ queryKey: QUERY_KEYS.me });
-      router.push("/genie");
+      router.push(returnTo);
     } catch (err) {
       setServerError(err instanceof Error ? err.message : "Registration failed");
     }
@@ -195,11 +198,22 @@ export default function RegisterPage() {
 
         <p className="mt-4 text-center text-xs text-[#76675B]">
           Already have an account?{" "}
-          <Link href="/login" className="font-semibold text-[#D85D12] hover:underline">
+          <Link
+            href={buildLoginUrl(returnTo)}
+            className="font-semibold text-[#D85D12] hover:underline"
+          >
             Sign in
           </Link>
         </p>
       </div>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="px-6 py-12 text-sm text-[#76675B]">Loading...</div>}>
+      <RegisterFormContent />
+    </Suspense>
   );
 }

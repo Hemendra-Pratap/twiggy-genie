@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Eye, EyeOff, Flame } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { QUERY_KEYS } from "@/hooks/use-commerce";
+import { buildRegisterUrl, getSafeReturnPath } from "@/lib/auth-redirect";
 import { authService } from "@/services/auth";
 
 const loginSchema = z.object({
@@ -18,8 +19,10 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>;
 
-export default function LoginPage() {
+function LoginFormContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const returnTo = getSafeReturnPath(searchParams.get("returnTo"), "/");
   const qc = useQueryClient();
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -35,7 +38,7 @@ export default function LoginPage() {
     try {
       await authService.login(values);
       await qc.invalidateQueries({ queryKey: QUERY_KEYS.me });
-      router.push("/genie");
+      router.push(returnTo);
     } catch (err) {
       setServerError(err instanceof Error ? err.message : "Login failed");
     }
@@ -115,11 +118,22 @@ export default function LoginPage() {
 
         <p className="mt-4 text-center text-xs text-[#76675B]">
           New to Twiggy Genie?{" "}
-          <Link href="/register" className="font-semibold text-[#D85D12] hover:underline">
+          <Link
+            href={buildRegisterUrl(returnTo)}
+            className="font-semibold text-[#D85D12] hover:underline"
+          >
             Create an account
           </Link>
         </p>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="px-6 py-12 text-sm text-[#76675B]">Loading...</div>}>
+      <LoginFormContent />
+    </Suspense>
   );
 }

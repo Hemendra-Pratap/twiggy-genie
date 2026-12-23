@@ -48,7 +48,7 @@ export default function OrdersPage() {
           Sign in to view your orders
         </h1>
         <Link
-          href="/login"
+          href="/login?returnTo=%2Forders"
           className="mt-5 inline-block rounded-xl bg-[#F47721] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#D85D12]"
         >
           Sign in

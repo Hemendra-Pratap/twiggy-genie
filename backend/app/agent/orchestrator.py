@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
+import time
 from collections.abc import Iterator
 from typing import Any
 
@@ -16,6 +18,8 @@ from app.models.user import User
 
 MAX_HISTORY_MESSAGES = 20
 MAX_TOOL_ROUNDS = 6
+
+logger = logging.getLogger("twiggy.agent")
 
 AFFIRMATIVE_PATTERNS = [
     r"\byes\b",
@@ -113,7 +117,15 @@ class AgentOrchestrator:
         self.db.commit()
         self.db.refresh(conversation)
 
+        t_turn = time.perf_counter()
+        t_tools = time.perf_counter()
         tools = self.mcp.list_tools(user_token)
+        logger.info(
+            "agent stage=mcp_list_tools conversation_id=%s duration_ms=%.2f tool_count=%d",
+            conversation.id,
+            (time.perf_counter() - t_tools) * 1000,
+            len(tools),
+        )
         messages = self._load_bounded_history(conversation)
         system_prompt = build_system_prompt(user, conversation)
         tool_records: list[dict[str, Any]] = []
@@ -121,11 +133,19 @@ class AgentOrchestrator:
         pending_confirmation_token: str | None = None
 
         try:
-            for _ in range(MAX_TOOL_ROUNDS):
+            for round_idx in range(MAX_TOOL_ROUNDS):
+                t_llm = time.perf_counter()
                 llm_resp = self.llm.generate(
                     system_prompt=system_prompt,
                     messages=messages,
                     tools=tools,
+                )
+                logger.info(
+                    "agent stage=llm_generate conversation_id=%s round=%d duration_ms=%.2f tool_calls=%d",
+                    conversation.id,
+                    round_idx,
+                    (time.perf_counter() - t_llm) * 1000,
+                    len(llm_resp.tool_calls),
                 )
 
                 if not llm_resp.tool_calls:
@@ -133,6 +153,7 @@ class AgentOrchestrator:
                     break
 
                 for tc in llm_resp.tool_calls:
+                    t_call = time.perf_counter()
                     # Server-side confirmation state machine gate
                     if tc.name == "place_order":
                         if conversation.confirmation_state != "AWAITING_CONFIRMATION":
@@ -154,6 +175,14 @@ class AgentOrchestrator:
                             result = self.mcp.call_tool(user_token, tc.name, call_args)
                     else:
                         result = self.mcp.call_tool(user_token, tc.name, tc.arguments)
+
+                    logger.info(
+                        "agent stage=mcp_call_tool conversation_id=%s tool=%s duration_ms=%.2f ok=%s",
+                        conversation.id,
+                        tc.name,
+                        (time.perf_counter() - t_call) * 1000,
+                        "error" not in result,
+                    )
 
                     # Update confirmation state machine
                     if tc.name == "add_to_cart" and "error" not in result:
@@ -217,6 +246,18 @@ class AgentOrchestrator:
                     "text": final_text,
                 },
             }
+            logger.info(
+                "agent stage=stream_complete conversation_id=%s duration_ms=%.2f state=%s",
+                conversation.id,
+                (time.perf_counter() - t_turn) * 1000,
+                conversation.confirmation_state,
+            )
         except Exception as exc:
+            logger.warning(
+                "agent stage=stream_error conversation_id=%s duration_ms=%.2f error_type=%s",
+                conversation.id,
+                (time.perf_counter() - t_turn) * 1000,
+                type(exc).__name__,
+            )
             yield {"event": "error", "data": {"detail": str(exc)}}
 

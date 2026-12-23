@@ -25,6 +25,14 @@ export class SSEParser {
     return events;
   }
 
+  flush(): SSEEvent[] {
+    const remaining = this.buffer.trim();
+    this.buffer = "";
+    if (!remaining) return [];
+    const parsed = this.parseBlock(remaining);
+    return parsed ? [parsed] : [];
+  }
+
   private parseBlock(block: string): SSEEvent | null {
     let eventName: SSEEventType = "message_delta";
     const dataLines: string[] = [];

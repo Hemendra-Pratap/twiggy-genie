@@ -28,7 +28,7 @@ export default function ProfilePage() {
           Sign in required
         </h1>
         <Link
-          href="/login"
+          href="/login?returnTo=%2Fprofile"
           className="mt-4 inline-block rounded-xl bg-[#F47721] px-5 py-2.5 text-sm font-semibold text-white"
         >
           Sign in
