@@ -17,7 +17,7 @@ from app.models.conversation import Conversation, ConversationMessage
 from app.models.user import User
 
 MAX_HISTORY_MESSAGES = 10
-MAX_TOOL_ROUNDS = 4
+MAX_TOOL_ROUNDS = 6
 
 logger = logging.getLogger("twiggy.agent")
 
@@ -132,6 +132,44 @@ def estimate_cost_usd(
         return None
     in_rate, out_rate = pricing
     return round((input_tokens * in_rate + output_tokens * out_rate) / 1_000_000, 6)
+
+
+def _summarize_tool_records(tool_records: list[dict[str, Any]]) -> str:
+    """Grounded fallback summary built strictly from actual MCP tool results."""
+    lines: list[str] = []
+    for rec in tool_records:
+        tool = rec.get("tool", "")
+        res = rec.get("result") or {}
+        if "error" in res:
+            lines.append(f"- {tool} error: {res['error']}")
+        elif tool == "search_restaurants" and isinstance(res.get("items"), list):
+            names = [
+                f"{r.get('name')} ({r.get('cuisine')}, ★{r.get('rating')})"
+                for r in res["items"][:5]
+            ]
+            if names:
+                lines.append("Matching restaurants: " + ", ".join(names))
+            else:
+                lines.append("No restaurants matched those filters.")
+        elif tool == "get_menu" and isinstance(res.get("items"), list):
+            dishes = [f"{d.get('name')} (₹{d.get('price')})" for d in res["items"][:6]]
+            if dishes:
+                lines.append("Menu items: " + ", ".join(dishes))
+            else:
+                lines.append("No dishes matched those menu filters.")
+        elif tool in {"add_to_cart", "view_cart"} and isinstance(res.get("items"), list):
+            lines.append(
+                f"Cart has {res.get('total_items', len(res['items']))} item(s), subtotal ₹{res.get('subtotal', '0.00')}."
+            )
+        elif tool == "preview_order":
+            lines.append(
+                f"Order preview ready for {res.get('restaurant_name', 'restaurant')}: total ₹{res.get('total_amount')}. Please reply 'Yes, confirm' to place it."
+            )
+        elif tool == "place_order":
+            lines.append(
+                f"Order #{str(res.get('id', ''))[:8]} placed (status: {res.get('status')})."
+            )
+    return "\n".join(lines) or "No results were returned."
 
 
 def build_system_prompt(user: User, conversation: Conversation) -> str:
@@ -379,9 +417,39 @@ class AgentOrchestrator:
                     )
 
             if not final_text and tool_records:
-                final_text = (
-                    "I completed the requested actions. Please review your cart or "
-                    "orders for the latest status."
+                t_synth = time.perf_counter()
+                synth_messages = list(messages) + [
+                    {
+                        "role": "user",
+                        "content": (
+                            "Using ONLY the tool results above, write a clear, helpful response "
+                            "listing the actual matching restaurant names, dishes, prices, and next steps."
+                        ),
+                    }
+                ]
+                synth_resp = self.llm.generate(
+                    system_prompt=system_prompt,
+                    messages=synth_messages,
+                    tools=[],
+                )
+                llm_requests += 1
+                last_provider = synth_resp.provider or last_provider
+                last_model = synth_resp.model or last_model
+                rate_limit_429_count += synth_resp.rate_limit_429_count
+                if synth_resp.quota_category:
+                    quota_category = synth_resp.quota_category
+                if synth_resp.usage:
+                    input_tokens += int(synth_resp.usage.get("prompt_tokens", 0) or 0)
+                    output_tokens += int(synth_resp.usage.get("completion_tokens", 0) or 0)
+                logger.info(
+                    "agent stage=llm_synthesis conversation_id=%s provider=%s model=%s duration_ms=%.2f",
+                    conversation.id,
+                    last_provider,
+                    last_model,
+                    (time.perf_counter() - t_synth) * 1000,
+                )
+                final_text = (synth_resp.text or "").strip() or _summarize_tool_records(
+                    tool_records
                 )
 
             assistant_msg = ConversationMessage(

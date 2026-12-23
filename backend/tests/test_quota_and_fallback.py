@@ -219,3 +219,53 @@ def test_greeting_fastpath_and_compact_payloads() -> None:
         assert complete["data"]["usage"]["provider"] == "local_fastpath"
     finally:
         db.close()
+
+
+def test_tool_round_exhaustion_runs_final_synthesis_instead_of_generic_message() -> None:
+    import uuid
+    from app.agent.llm_provider import ToolCallRequest
+    from app.database.session import SessionLocal
+
+    db = SessionLocal()
+    try:
+        user = User(email=f"synth_{uuid.uuid4().hex[:8]}@example.com", password_hash="x", is_active=True)
+        user.profile = UserProfile(city="Bengaluru", dietary_preference="jain", allergens=[], default_budget=500)
+        db.add(user)
+        db.commit()
+
+        conv = Conversation(user_id=user.id, title="Synthesis")
+        db.add(conv)
+        db.commit()
+
+        class _MaxRoundsLLM:
+            def __init__(self):
+                self.calls = 0
+
+            def generate(self, *, tools, **_kwargs):
+                self.calls += 1
+                if tools:
+                    return LLMResponse(
+                        tool_calls=[ToolCallRequest(name="search_restaurants", arguments={"city": "Bengaluru"})],
+                        provider="gemini",
+                        model="gemini-3.5-flash-lite",
+                    )
+                return LLMResponse(
+                    text="Try Chaat Hub 1 (South Indian, ★4.7) with Jain-friendly Idli Sambar (₹343).",
+                    provider="gemini",
+                    model="gemini-3.5-flash-lite",
+                )
+
+        class _FakeMCP(MCPClientBridge):
+            def list_tools(self, token: str):
+                return [{"name": "search_restaurants", "description": "search", "parameters": {"type": "object", "properties": {}}}]
+
+            def call_tool(self, token: str, name: str, arguments: dict):
+                return {"items": [{"id": "R001", "name": "Chaat Hub 1", "cuisine": "South Indian", "rating": 4.7}], "total": 1}
+
+        orch = AgentOrchestrator(db=db, llm=_MaxRoundsLLM(), mcp_bridge=_FakeMCP())
+        events = list(orch.stream_turn(user=user, user_token="tok", conversation=conv, user_message="Find Jain-friendly dinner under ₹500."))
+        complete = next(e for e in events if e["event"] == "message_complete")
+        assert "Chaat Hub 1" in complete["data"]["text"]
+        assert "I completed the requested actions" not in complete["data"]["text"]
+    finally:
+        db.close()

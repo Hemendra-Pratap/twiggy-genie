@@ -77,15 +77,19 @@ def parse_gemini_quota_error(exc: genai_errors.APIError) -> QuotaDiagnostics:
         if headers is not None:
             retry_after = _parse_retry_delay_seconds(headers.get("retry-after"))
 
-    combined = f"{quota_id or ''} {quota_metric or ''} {message}".lower()
-    is_daily = any(tok in combined for tok in ("perday", "per_day", "daily", "rpd"))
-    if any(tok in combined for tok in ("billing", "spending", "payment", "credit")):
-        category = "BILLING"
-    elif is_daily:
+    id_and_metric = f"{quota_id or ''} {quota_metric or ''}".lower()
+    combined = f"{id_and_metric} {message}".lower()
+    is_daily = any(tok in id_and_metric for tok in ("perday", "per_day", "daily", "rpd"))
+    if is_daily or any(tok in combined for tok in ("per day", "daily limit")):
         category = "RPD"
-    elif any(tok in combined for tok in ("token", "tpm")):
+        is_daily = True
+    elif any(tok in id_and_metric for tok in ("perminute", "per_minute", "rpm")):
+        category = "RPM"
+    elif any(tok in id_and_metric for tok in ("token", "tpm")):
         category = "TPM"
-    elif any(tok in combined for tok in ("perminute", "per_minute", "rpm", "rate")):
+    elif any(tok in combined for tok in ("spending", "payment", "credit", "billing")):
+        category = "BILLING"
+    elif any(tok in combined for tok in ("per minute", "rate")):
         category = "RPM"
     else:
         category = "RATE_LIMIT"

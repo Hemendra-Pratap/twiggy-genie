@@ -39,6 +39,32 @@ const TOOL_LABELS: Record<string, string> = {
   cancel_order: "Cancelling order...",
 };
 
+function summarizeToolResult(
+  toolName: string,
+  res: Record<string, unknown>
+): string {
+  if ("error" in res) {
+    return `${toolName}: ${String(res.error)}`;
+  }
+  if (toolName === "search_restaurants" && Array.isArray(res.items)) {
+    return `Found ${res.items.length} restaurant(s)`;
+  }
+  if (toolName === "get_menu" && Array.isArray(res.items)) {
+    return `Loaded ${res.items.length} dish(es)`;
+  }
+  if (toolName === "add_to_cart" || toolName === "view_cart") {
+    const count = res.total_items ?? (Array.isArray(res.items) ? res.items.length : 0);
+    return `Cart updated (${String(count)} item(s), ₹${String(res.subtotal ?? "0.00")})`;
+  }
+  if (toolName === "preview_order") {
+    return `Order preview ready (₹${String(res.total_amount ?? "0.00")})`;
+  }
+  if (toolName === "place_order") {
+    return `Order placed (${String(res.status ?? "PLACED")})`;
+  }
+  return TOOL_LABELS[toolName] || `Completed ${toolName}`;
+}
+
 const QUICK_PROMPTS = [
   "Find Jain-friendly dinner under ₹500.",
   "Find spicy South Indian food.",
@@ -139,10 +165,15 @@ export default function GeniePage() {
             const toolName = String(ev.data.tool || "tool");
             const res = (ev.data.result || {}) as Record<string, unknown>;
             const failed = "error" in res;
+            const summary = summarizeToolResult(toolName, res);
             setToolTrace((prev) =>
               prev.map((t, idx) =>
                 idx === prev.length - 1 && t.tool === toolName
-                  ? { ...t, status: failed ? "failed" : "completed" }
+                  ? {
+                      ...t,
+                      status: failed ? "failed" : "completed",
+                      label: summary,
+                    }
                   : t
               )
             );
