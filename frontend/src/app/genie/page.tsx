@@ -26,6 +26,8 @@ import {
 import { agentService } from "@/services/agent";
 import { authService } from "@/services/auth";
 import { useUIStore } from "@/stores/ui-store";
+import { GenieRichCards, type ToolCallEntry } from "@/components/genie/GenieRichCards";
+import { MarkdownMessage } from "@/components/genie/MarkdownMessage";
 import type { Conversation } from "@/types/api";
 
 interface ToolTraceItem {
@@ -90,6 +92,7 @@ export default function GeniePage() {
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
   const [streamingText, setStreamingText] = useState("");
   const [toolTrace, setToolTrace] = useState<ToolTraceItem[]>([]);
+  const [streamingToolResults, setStreamingToolResults] = useState<ToolCallEntry[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
@@ -154,6 +157,8 @@ export default function GeniePage() {
         setStreamingText("");
         setToolTrace([]);
         setPendingUserMessage(null);
+      setStreamingToolResults([]);
+      setToolTrace([]);
         setErrorMsg(null);
         setLastFailedPrompt(null);
       }
@@ -290,6 +295,7 @@ export default function GeniePage() {
     setPendingUserMessage(trimmed);
     setStreamingText("");
     setToolTrace([]);
+    setStreamingToolResults([]);
     setIsStreaming(true);
 
     let convId = effectiveActiveId;
@@ -325,6 +331,7 @@ export default function GeniePage() {
             const res = (ev.data.result || {}) as Record<string, unknown>;
             const failed = "error" in res;
             const summary = summarizeToolResult(toolName, res);
+            setStreamingToolResults((prev) => [...prev, { tool: toolName, result: res }]);
             setToolTrace((prev) =>
               prev.map((t, idx) =>
                 idx === prev.length - 1 && t.tool === toolName
@@ -370,6 +377,8 @@ export default function GeniePage() {
         });
       }
       setPendingUserMessage(null);
+      setStreamingToolResults([]);
+      setToolTrace([]);
     }
   }
 
@@ -516,13 +525,20 @@ export default function GeniePage() {
                 }`}
               >
                 <div
-                  className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                  className={
                     m.role === "user"
-                      ? "bg-[#F47721] text-white shadow-sm"
-                      : "border border-[#F3E9DC] bg-white text-[#29231F]"
-                  }`}
+                      ? "max-w-[85%] rounded-2xl bg-[#F47721] px-4 py-3 text-sm leading-relaxed text-white shadow-sm"
+                      : "w-full max-w-2xl rounded-2xl border border-[#F3E9DC] bg-white px-4 py-3.5 text-sm leading-relaxed text-[#29231F]"
+                  }
                 >
-                  <p className="whitespace-pre-wrap">{m.content}</p>
+                  {m.role === "user" ? (
+                    <p className="whitespace-pre-wrap">{m.content}</p>
+                  ) : (
+                    <>
+                      <MarkdownMessage content={m.content} />
+                      <GenieRichCards toolCalls={m.tool_calls} />
+                    </>
+                  )}
                 </div>
               </div>
             ))}
@@ -538,7 +554,7 @@ export default function GeniePage() {
                 </div>
               )}
 
-            {toolTrace.length > 0 && (
+            {isStreaming && toolTrace.length > 0 && (
               <div className="space-y-1.5 rounded-2xl border border-[#F3E9DC] bg-white p-3.5 text-xs">
                 {toolTrace.map((t, idx) => (
                   <div key={idx} className="flex items-center gap-2 text-[#29231F]">
@@ -567,8 +583,9 @@ export default function GeniePage() {
 
             {isStreaming && streamingText && (
               <div className="flex justify-start">
-                <div className="max-w-[85%] rounded-2xl border border-[#F3E9DC] bg-white px-4 py-3 text-sm text-[#29231F]">
-                  <p className="whitespace-pre-wrap">{streamingText}</p>
+                <div className="w-full max-w-2xl rounded-2xl border border-[#F3E9DC] bg-white px-4 py-3.5 text-sm text-[#29231F]">
+                  <MarkdownMessage content={streamingText} />
+                  <GenieRichCards toolCalls={streamingToolResults} />
                 </div>
               </div>
             )}
