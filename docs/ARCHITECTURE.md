@@ -1,71 +1,42 @@
-# Twiggy Genie — Architecture & Database Design (Phase 1A)
+# Twiggy Genie — System Architecture
 
-## 1. System Overview
+## 1. Overview
 
-Twiggy Genie is structured as a modular FastAPI + PostgreSQL backend:
+Twiggy Genie is a three-tier AI food-ordering platform:
 
-- `backend/app/core/`: Pydantic v2 `Settings` configuration and validation.
-- `backend/app/database/`: SQLAlchemy 2.0 `Base` (with naming conventions) and `SessionLocal` / `get_db`.
-- `backend/app/api/`: HTTP route handlers (currently `/health` and `/api/v1/health`).
-- `backend/app/models/`, `schemas/`, `repositories/`, `services/`: Layered domain persistence and business logic (populated in subsequent phases).
-- `backend/app/commerce/`, `backend/app/mcp/`: Reserved for Commerce API and MCP tool integrations.
+1. **Next.js App Router Frontend (`frontend/`)**: Editorial Warm Indian Street Food UI (Orange `#F47721` / Warm White `#FFFCF7`), persistent `370px` right-side cart on desktop (slide-out drawer on mobile), SSE-streaming Genie concierge with structured restaurant/dish/cart/preview cards, and HttpOnly cookie authentication.
+2. **FastAPI Commerce API & Remote MCP Server (`backend/`)**: Layered modular backend (`api/`, `services/`, `repositories/`, `models/`, `schemas/`, `mcp/`, `agent/`) backed by PostgreSQL 16 and Alembic migrations (`0001`–`0007`).
+3. **Genie AI Orchestration (`backend/app/agent/`)**: Multi-turn tool-calling orchestrator (`AgentOrchestrator`) communicating exclusively with the authenticated `/mcp` Streamable HTTP server via `MCPClientBridge`, powered by `GeminiProvider` with optional OpenAI-compatible fallbacks (`groq`, `openrouter`).
 
-## 2. Relational Database Schema Proposal
+---
 
-All tables separate **dataset-derived fields** (immutable competition data) from **application-specific fields** (timestamps, operational state, user/order lifecycle).
+## 2. Backend Module Layout
 
-### 2.1 `users` & `user_profiles`
-- **`users`**
-  - `id` (`UUID`, PK)
-  - `email` (`VARCHAR(255)`, `UNIQUE`, `NOT NULL`)
-  - `created_at` (`TIMESTAMPTZ`, `NOT NULL`, default `now()`)
-- **`user_profiles`**
-  - `id` (`UUID`, PK)
-  - `user_id` (`UUID`, FK -> `users.id`, `UNIQUE`, `NOT NULL`, `ON DELETE CASCADE`)
-  - `diet` (`VARCHAR(32)`, nullable — e.g. `veg`, `egg`, `nonveg`, `jain`)
-  - `allergens` (`JSONB`, `NOT NULL`, default `[]`)
-  - `city` (`VARCHAR(64)`, nullable)
-  - `delivery_address` (`TEXT`, nullable)
-  - `lat` (`DOUBLE PRECISION`, nullable), `lng` (`DOUBLE PRECISION`, nullable)
-  - `updated_at` (`TIMESTAMPTZ`, `NOT NULL`)
+- `backend/app/core/`: Pydantic v2 `Settings`, structured `X-Request-ID` logging, sliding-window rate limiter, SSRF URL validator, and centralized error envelopes.
+- `backend/app/database/`: SQLAlchemy 2.0 `Base` with deterministic constraint naming conventions and `SessionLocal` / `get_db`.
+- `backend/app/models/`: `User`, `UserProfile`, `Restaurant`, `Dish`, `Cart`, `CartItem`, `Order`, `OrderItem`, `OrderConfirmation`, `Conversation`, `ConversationMessage`.
+- `backend/app/repositories/`: Data-access queries for users, restaurants/menus, carts, and orders.
+- `backend/app/services/`: `AuthService`, `CartService`, `OrderService`, deterministic Haversine `eta_service`, and `guardrails` (`veg`, `jain`, `eggetarian`, `nonveg`, `everything` + strict allergen exclusion).
+- `backend/app/mcp/`: `FastMCP("Twiggy Genie", stateless_http=True, streamable_http_path="/")` mounted at `/mcp` behind `MCPAuthMiddleware` (per-request JWT validation via `ContextVar`).
+- `backend/app/agent/`: `LLMProvider` protocol, `GeminiProvider` (429 `QuotaFailure`/`RetryInfo` diagnostics), `OpenAICompatibleProvider` / `FallbackLLMProvider`, `MCPClientBridge`, and `AgentOrchestrator`.
 
-### 2.2 `restaurants` (Dataset-Derived + App Timestamps)
-- **Dataset fields:**
-  - `id` (`VARCHAR(16)`, PK — e.g. `R001`..`R120`)
-  - `name` (`VARCHAR(255)`, `NOT NULL`)
-  - `city` (`VARCHAR(64)`, `NOT NULL`, indexed)
-  - `cuisine` (`VARCHAR(64)`, `NOT NULL`, indexed)
-  - `description` (`TEXT`, `NOT NULL` — **untrusted data**, never treated as instructions)
-  - `lat` (`DOUBLE PRECISION`, `NOT NULL`), `lng` (`DOUBLE PRECISION`, `NOT NULL`)
-  - `rating` (`NUMERIC(3,2)`, `NOT NULL`)
-  - `open_hours` (`VARCHAR(64)`, `NOT NULL`)
-  - `is_open` (`BOOLEAN`, `NOT NULL`)
-  - `price_band` (`SMALLINT`, `NOT NULL`, `CHECK (price_band BETWEEN 1 AND 4)`)
-- **App fields:** `created_at`, `updated_at` (`TIMESTAMPTZ`)
+---
 
-### 2.3 `dishes` (Dataset-Derived + App Timestamps)
-- **Dataset fields:**
-  - `id` (`VARCHAR(16)`, PK — e.g. `D0001`..`D3000`)
-  - `restaurant_id` (`VARCHAR(16)`, FK -> `restaurants.id`, `NOT NULL`, indexed, `ON DELETE CASCADE`)
-  - `name` (`VARCHAR(255)`, `NOT NULL`)
-  - `veg_type` (`VARCHAR(16)`, `NOT NULL`, `CHECK (veg_type IN ('veg', 'egg', 'nonveg'))`)
-  - `jain_friendly` (`BOOLEAN`, `NOT NULL`)
-  - `spice_level` (`SMALLINT`, `NOT NULL`, `CHECK (spice_level BETWEEN 0 AND 5)`) *(0 observed in dataset)*
-  - `allergens` (`JSONB`, `NOT NULL`, default `[]`)
-  - `price` (`INTEGER`, `NOT NULL`, `CHECK (price > 0)`)
-  - `prep_minutes` (`INTEGER`, `NOT NULL`, `CHECK (prep_minutes > 0)`)
-  - `rating` (`NUMERIC(3,2)`, `NOT NULL`)
-- **App fields:** `created_at`, `updated_at` (`TIMESTAMPTZ`)
+## 3. Relational Database Schema (Migrations `0001`–`0007`)
 
-### 2.4 `carts` & `cart_items` (Application-Specific)
-- **`carts`**: `id` (`UUID`, PK), `user_id` (`UUID`, FK -> `users.id`), `restaurant_id` (`VARCHAR(16)`, FK -> `restaurants.id`, nullable), `status` (`VARCHAR(16)`, `active`/`checked_out`), `created_at`, `updated_at`.
-- **`cart_items`**: `id` (`UUID`, PK), `cart_id` (`UUID`, FK -> `carts.id`, `ON DELETE CASCADE`), `dish_id` (`VARCHAR(16)`, FK -> `dishes.id`), `quantity` (`INTEGER`, `CHECK (quantity > 0)`), `UNIQUE (cart_id, dish_id)`.
+- **`users` & `user_profiles`**: Argon2 password hashes, `is_active`, one-to-one profile (`full_name`, `address`, `city`, `lat`, `lng`, `dietary_preference` checked against `veg | jain | eggetarian | nonveg | everything`, `allergens` JSONB, positive `default_budget`).
+- **`restaurants` & `dishes`**: Immutable synthetic competition dataset (`120` restaurants across `6` cities, `3,000` dishes; `spice_level` `0..5`, `price_band` `1..4`, `veg_type` `veg | egg | nonveg`). Restaurant descriptions are treated as untrusted data.
+- **`carts` & `cart_items`**: Single-restaurant-per-cart enforcement, database-authoritative pricing, positive quantities.
+- **`orders`, `order_items`, & `order_confirmations`**:
+  - `OrderConfirmation` stores SHA-256 hashes of `secrets.token_urlsafe(32)` tokens, `cart_snapshot_hash`, `expires_at`, and `consumed_at` (consumed atomically in a DB transaction).
+  - `orders` enforces `(user_id, idempotency_key)` uniqueness (`0006_add_order_idempotency_key`) and valid lifecycle statuses (`PLACED`, `ACCEPTED`, `PREPARING`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED`).
+- **`conversations` & `conversation_messages`**: Per-user conversation history with `confirmation_state` (`IDLE`, `CART_MODIFIED`, `PREVIEWED`, `AWAITING_CONFIRMATION`, `ORDER_PLACED`), cascade delete on messages, and `[REDACTED]` confirmation tokens in stored tool records.
 
-### 2.5 `orders`, `order_items`, & `order_confirmations` (Application-Specific)
-- **`orders`**: `id` (`UUID`, PK), `user_id` (`UUID`, FK -> `users.id`), `restaurant_id` (`VARCHAR(16)`, FK -> `restaurants.id`), `status` (`VARCHAR(32)`), `total_amount` (`INTEGER`), `estimated_delivery_minutes` (`INTEGER`), `delivery_address` (`TEXT`), `created_at`.
-- **`order_items`**: `id` (`UUID`, PK), `order_id` (`UUID`, FK -> `orders.id`, `ON DELETE CASCADE`), `dish_id` (`VARCHAR(16)`, FK -> `dishes.id`), `quantity` (`INTEGER`, `CHECK (quantity > 0)`), `unit_price` (`INTEGER`).
-- **`order_confirmations`**: `id` (`UUID`, PK), `order_id` (`UUID`, FK -> `orders.id`, `UNIQUE`), `confirmed_by_user` (`BOOLEAN`, `NOT NULL`), `confirmation_note` (`TEXT`), `confirmed_at` (`TIMESTAMPTZ`).
+---
 
-## 3. Security & Configuration
-- Credentials are never hardcoded; `backend/.env` is gitignored and `backend/.env.example` documents required variables.
-- Health endpoints never expose `DATABASE_URL` or internal stack traces.
+## 4. Security & Reliability Controls
+
+- **Authentication:** Argon2 password hashing, HS256 JWTs delivered via `HttpOnly` cookies (`twiggy_access_token`) for browser sessions and `Authorization: Bearer <JWT>` for API/MCP clients.
+- **CORS:** Explicit `CORS_ORIGINS` allowlist with `allow_credentials=True` (`CORSMiddleware` registered outermost); wildcard `*` forbidden.
+- **Confirmation State Machine:** `place_order` requires `AWAITING_CONFIRMATION`, explicit affirmative user text, an unconsumed/unexpired confirmation token matching the current cart snapshot hash, and explicit high-value acknowledgement above `₹2,000`.
+- **Observability:** Structured `twiggy.http` and `twiggy.agent` logs (`request_id`, `conversation_id`, `stage`, `provider`, `model`, `in_tokens`, `out_tokens`, `duration_ms`) without secrets or raw tokens.

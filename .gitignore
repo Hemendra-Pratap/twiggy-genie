@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+!backend/.env.example
+!frontend/.env.example
 
 # Python virtual environments
 venv/
@@ -17,18 +19,30 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 
-# Node.js
-node_modules/
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
 
-# Build directories
+# Node.js & Next.js
+node_modules/
+.next/
+out/
 build/
 dist/
-out/
-.next/
 
-# Logs
+# Test & coverage artifacts
+.coverage
+htmlcov/
+coverage/
+test-results/
+playwright-report/
+
+# Logs & temporary files
 logs/
 *.log
+*.tmp
+*.bak
 
 # IDE & OS temporary files
 .vscode/
