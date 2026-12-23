@@ -177,3 +177,40 @@ def test_multi_turn_confirmation_state_machine_and_sse(agent_client: TestClient)
     assert vague.status_code == 200
     assert vague.json()["confirmation_state"] == "AWAITING_CONFIRMATION"
     assert vague.json()["tool_calls"][0]["result"]["status_code"] == 400
+
+
+def test_conversation_delete_rename_isolation_and_cart_preservation(agent_client: TestClient) -> None:
+    h1 = _eval_headers(agent_client)
+    h2 = _eval_headers(agent_client)
+
+    # Create two conversations and add a cart item for user 1
+    c1 = agent_client.post("/api/v1/agent/conversations", headers=h1, json={"title": "Dinner"}).json()["id"]
+    c2 = agent_client.post("/api/v1/agent/conversations", headers=h1, json={"title": "Keep Me"}).json()["id"]
+    cart_add = agent_client.post("/api/v1/cart/items", headers=h1, json={"dish_id": "D0001", "quantity": 1})
+    assert cart_add.status_code == 201
+
+    # Add multiple messages to c1
+    script = ScriptedLLMProvider([LLMResponse(text="Hello!"), LLMResponse(text="Sure!")])
+    app.dependency_overrides[get_llm_provider] = lambda: script
+    assert agent_client.post(f"/api/v1/agent/conversations/{c1}/messages", headers=h1, json={"message": "Hi"}).status_code == 200
+    assert agent_client.post(f"/api/v1/agent/conversations/{c1}/messages", headers=h1, json={"message": "More"}).status_code == 200
+
+    # User 2 cannot rename or delete User 1's conversation
+    assert agent_client.patch(f"/api/v1/agent/conversations/{c1}", headers=h2, json={"title": "Hacked"}).status_code == 404
+    assert agent_client.delete(f"/api/v1/agent/conversations/{c1}", headers=h2).status_code == 404
+
+    # User 1 renames c2
+    renamed = agent_client.patch(f"/api/v1/agent/conversations/{c2}", headers=h1, json={"title": "Jain Lunch"})
+    assert renamed.status_code == 200
+    assert renamed.json()["title"] == "Jain Lunch"
+
+    # User 1 deletes c1 -> 204; second delete -> 404 (concurrent/stale safety)
+    assert agent_client.delete(f"/api/v1/agent/conversations/{c1}", headers=h1).status_code == 204
+    assert agent_client.delete(f"/api/v1/agent/conversations/{c1}", headers=h1).status_code == 404
+    assert agent_client.get(f"/api/v1/agent/conversations/{c1}", headers=h1).status_code == 404
+
+    # c2 and cart remain intact
+    remaining = agent_client.get("/api/v1/agent/conversations", headers=h1).json()
+    assert [c["id"] for c in remaining] == [c2]
+    cart = agent_client.get("/api/v1/cart", headers=h1).json()
+    assert cart["total_items"] == 1

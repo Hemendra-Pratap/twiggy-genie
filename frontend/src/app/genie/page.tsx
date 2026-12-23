@@ -5,12 +5,17 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CheckCircle2,
+  History,
   Loader2,
   MessageSquarePlus,
+  MoreVertical,
+  Pencil,
   RefreshCw,
   Send,
   Sparkles,
+  Trash2,
   Wrench,
+  X,
   XCircle,
 } from "lucide-react";
 import {
@@ -21,6 +26,7 @@ import {
 import { agentService } from "@/services/agent";
 import { authService } from "@/services/auth";
 import { useUIStore } from "@/stores/ui-store";
+import type { Conversation } from "@/types/api";
 
 interface ToolTraceItem {
   tool: string;
@@ -86,6 +92,14 @@ export default function GeniePage() {
   const [toolTrace, setToolTrace] = useState<ToolTraceItem[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Conversation | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<Conversation | null>(null);
+  const [renameInput, setRenameInput] = useState("");
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
+  const [toastMsg, setToastMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const sendingRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -119,6 +133,151 @@ export default function GeniePage() {
     setToolTrace([]);
     setErrorMsg(null);
     setLastFailedPrompt(null);
+    setMenuOpenId(null);
+    setMobileHistoryOpen(false);
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget || isDeleting) return;
+    const target = deleteTarget;
+    setIsDeleting(true);
+    setToastMsg(null);
+    try {
+      await agentService.deleteConversation(target.id);
+      qc.setQueryData<Conversation[]>(QUERY_KEYS.conversations, (prev) =>
+        (prev || []).filter((c) => c.id !== target.id)
+      );
+      qc.removeQueries({ queryKey: QUERY_KEYS.conversation(target.id) });
+      await qc.invalidateQueries({ queryKey: QUERY_KEYS.conversations });
+      if (effectiveActiveId === target.id) {
+        setActiveId(null);
+        setStreamingText("");
+        setToolTrace([]);
+        setPendingUserMessage(null);
+        setErrorMsg(null);
+        setLastFailedPrompt(null);
+      }
+      setDeleteTarget(null);
+      setToastMsg({ type: "success", text: `Deleted "${target.title}".` });
+    } catch (err) {
+      setToastMsg({
+        type: "error",
+        text: err instanceof Error ? err.message : "Failed to delete conversation.",
+      });
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
+  async function handleConfirmRename(e: React.FormEvent) {
+    e.preventDefault();
+    if (!renameTarget || isRenaming) return;
+    const nextTitle = renameInput.trim();
+    if (!nextTitle) return;
+    setIsRenaming(true);
+    setToastMsg(null);
+    try {
+      const updated = await agentService.renameConversation(renameTarget.id, nextTitle);
+      qc.setQueryData<Conversation[]>(QUERY_KEYS.conversations, (prev) =>
+        (prev || []).map((c) => (c.id === updated.id ? { ...c, title: updated.title } : c))
+      );
+      await qc.invalidateQueries({ queryKey: QUERY_KEYS.conversations });
+      setRenameTarget(null);
+      setToastMsg({ type: "success", text: "Conversation renamed." });
+    } catch (err) {
+      setToastMsg({
+        type: "error",
+        text: err instanceof Error ? err.message : "Failed to rename conversation.",
+      });
+    } finally {
+      setIsRenaming(false);
+    }
+  }
+
+  function renderConversationList() {
+    if (!conversations || conversations.length === 0) {
+      return (
+        <p className="px-2 py-4 text-center text-xs text-[#76675B]">
+          No saved chats yet.
+        </p>
+      );
+    }
+    return conversations.map((c) => {
+      const active = c.id === effectiveActiveId;
+      const menuOpen = menuOpenId === c.id;
+      return (
+        <div key={c.id} className="group relative flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveId(c.id);
+              setErrorMsg(null);
+              setLastFailedPrompt(null);
+              setStreamingText("");
+              setToolTrace([]);
+              setMenuOpenId(null);
+              setMobileHistoryOpen(false);
+            }}
+            className={`min-w-0 flex-1 truncate rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors ${
+              active
+                ? "bg-[#F47721]/10 font-semibold text-[#D85D12]"
+                : "text-[#76675B] hover:bg-[#F3E9DC]/50"
+            }`}
+          >
+            {c.title}
+          </button>
+
+          <button
+            type="button"
+            aria-label={`Actions for ${c.title}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              setMenuOpenId((cur) => (cur === c.id ? null : c.id));
+            }}
+            className={`shrink-0 rounded-lg p-1.5 text-[#76675B] transition-opacity hover:bg-[#F3E9DC]/70 hover:text-[#29231F] ${
+              menuOpen
+                ? "opacity-100 bg-[#F3E9DC]/70"
+                : "opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+            }`}
+          >
+            <MoreVertical className="h-3.5 w-3.5" />
+          </button>
+
+          {menuOpen && (
+            <div
+              role="menu"
+              className="absolute right-1 top-9 z-30 w-32 rounded-xl border border-[#F3E9DC] bg-white p-1 shadow-lg"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpenId(null);
+                  setRenameTarget(c);
+                  setRenameInput(c.title);
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[#29231F] hover:bg-[#F3E9DC]/60"
+              >
+                <Pencil className="h-3.5 w-3.5 text-[#76675B]" />
+                Rename
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpenId(null);
+                  setDeleteTarget(c);
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-[#C43D32] hover:bg-[#C43D32]/10"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    });
   }
 
   async function sendMessage(text: string) {
@@ -265,26 +424,7 @@ export default function GeniePage() {
         </button>
 
         <div className="mt-4 flex-1 space-y-1 overflow-y-auto">
-          {(conversations || []).map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => {
-                setActiveId(c.id);
-                setErrorMsg(null);
-                setLastFailedPrompt(null);
-                setStreamingText("");
-                setToolTrace([]);
-              }}
-              className={`w-full truncate rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors ${
-                c.id === effectiveActiveId
-                  ? "bg-[#F47721]/10 text-[#D85D12] font-semibold"
-                  : "text-[#76675B] hover:bg-[#F3E9DC]/50"
-              }`}
-            >
-              {c.title}
-            </button>
-          ))}
+          {renderConversationList()}
         </div>
       </aside>
 
@@ -301,14 +441,44 @@ export default function GeniePage() {
               </span>
             )}
           </div>
-          <button
-            type="button"
-            onClick={() => void handleNewConversation()}
-            className="rounded-xl border border-[#F3E9DC] px-3 py-1 text-xs font-semibold text-[#29231F] md:hidden"
-          >
-            New Chat
-          </button>
+          <div className="flex items-center gap-2 md:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileHistoryOpen(true)}
+              className="inline-flex items-center gap-1 rounded-xl border border-[#F3E9DC] px-2.5 py-1 text-xs font-semibold text-[#29231F]"
+            >
+              <History className="h-3.5 w-3.5 text-[#F47721]" />
+              Chats
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleNewConversation()}
+              className="rounded-xl border border-[#F3E9DC] px-3 py-1 text-xs font-semibold text-[#29231F]"
+            >
+              New Chat
+            </button>
+          </div>
         </div>
+
+        {toastMsg && (
+          <div
+            className={`mx-4 mt-3 flex items-center justify-between rounded-xl border px-3.5 py-2 text-xs font-medium ${
+              toastMsg.type === "success"
+                ? "border-[#287A50]/25 bg-[#287A50]/5 text-[#287A50]"
+                : "border-[#C43D32]/25 bg-[#C43D32]/5 text-[#C43D32]"
+            }`}
+          >
+            <span>{toastMsg.text}</span>
+            <button
+              type="button"
+              aria-label="Dismiss notification"
+              onClick={() => setToastMsg(null)}
+              className="ml-2 opacity-70 hover:opacity-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
         <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
           <div className="mx-auto max-w-3xl space-y-4">
@@ -456,6 +626,136 @@ export default function GeniePage() {
           </div>
         </form>
       </section>
+
+      {mobileHistoryOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          <div
+            className="flex-1 bg-[#29231F]/40"
+            onClick={() => setMobileHistoryOpen(false)}
+          />
+          <div className="flex w-72 flex-col border-l border-[#F3E9DC] bg-white p-4 shadow-xl">
+            <div className="flex items-center justify-between pb-3 border-b border-[#F3E9DC]">
+              <span className="font-display text-sm font-bold text-[#29231F]">
+                Chat History
+              </span>
+              <button
+                type="button"
+                aria-label="Close chat history"
+                onClick={() => setMobileHistoryOpen(false)}
+                className="rounded-lg p-1 text-[#76675B] hover:text-[#29231F]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleNewConversation()}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#F47721] px-3 py-2 text-xs font-semibold text-white shadow-sm"
+            >
+              <MessageSquarePlus className="h-4 w-4" />
+              New Chat
+            </button>
+            <div className="mt-3 flex-1 space-y-1 overflow-y-auto">
+              {renderConversationList()}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-conv-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#29231F]/45 px-4"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-[#F3E9DC] bg-white p-6 shadow-xl">
+            <h2
+              id="delete-conv-title"
+              className="font-display text-lg font-bold text-[#29231F]"
+            >
+              Delete conversation?
+            </h2>
+            <p className="mt-2 text-sm text-[#76675B]">
+              Are you sure you want to delete{" "}
+              <span className="font-semibold text-[#29231F]">
+                &ldquo;{deleteTarget.title}&rdquo;
+              </span>
+              ? This removes its chat history permanently. Your cart and orders
+              will not be affected.
+            </p>
+            <div className="mt-5 flex justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-xl border border-[#F3E9DC] px-4 py-2 text-xs font-semibold text-[#29231F] hover:bg-[#F3E9DC]/50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => void handleConfirmDelete()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#C43D32] px-4 py-2 text-xs font-semibold text-white hover:bg-[#a83127] disabled:opacity-50"
+              >
+                {isDeleting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" />
+                )}
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {renameTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="rename-conv-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#29231F]/45 px-4"
+        >
+          <form
+            onSubmit={(e) => void handleConfirmRename(e)}
+            className="w-full max-w-sm rounded-2xl border border-[#F3E9DC] bg-white p-6 shadow-xl"
+          >
+            <h2
+              id="rename-conv-title"
+              className="font-display text-lg font-bold text-[#29231F]"
+            >
+              Rename conversation
+            </h2>
+            <input
+              type="text"
+              value={renameInput}
+              onChange={(e) => setRenameInput(e.target.value)}
+              maxLength={255}
+              required
+              className="mt-3 w-full rounded-xl border border-[#F3E9DC] bg-[#FFFCF7] px-3.5 py-2 text-sm text-[#29231F] focus:border-[#F47721] focus:outline-none"
+            />
+            <div className="mt-5 flex justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={isRenaming}
+                onClick={() => setRenameTarget(null)}
+                className="rounded-xl border border-[#F3E9DC] px-4 py-2 text-xs font-semibold text-[#29231F] hover:bg-[#F3E9DC]/50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isRenaming || !renameInput.trim()}
+                className="rounded-xl bg-[#F47721] px-4 py-2 text-xs font-semibold text-white hover:bg-[#D85D12] disabled:opacity-50"
+              >
+                {isRenaming ? "Saving..." : "Save"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

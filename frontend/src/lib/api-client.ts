@@ -50,6 +50,10 @@ export async function apiFetch<T>(
       throw new ApiError(resp.status, detail);
     }
 
+    if (resp.status === 204) {
+      return undefined as T;
+    }
+
     return (await resp.json()) as T;
   } catch (err) {
     if (err instanceof ApiError) throw err;

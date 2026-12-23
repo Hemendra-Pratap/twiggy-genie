@@ -19,6 +19,17 @@ export const agentService = {
   getConversation: (id: string) =>
     apiFetch<ConversationDetail>(`/api/v1/agent/conversations/${id}`),
 
+  renameConversation: (id: string, title: string) =>
+    apiFetch<Conversation>(`/api/v1/agent/conversations/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ title }),
+    }),
+
+  deleteConversation: (id: string) =>
+    apiFetch<void>(`/api/v1/agent/conversations/${id}`, {
+      method: "DELETE",
+    }),
+
   async streamMessage(
     conversationId: string,
     message: string,
