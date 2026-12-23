@@ -1,21 +1,42 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { ArrowRight, Compass, Send, ShieldCheck, Sparkles, Utensils } from "lucide-react";
+import {
+  ArrowRight,
+  Clock,
+  Compass,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Star,
+} from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { QUERY_KEYS, useCurrentUser } from "@/hooks/use-commerce";
 import { authService } from "@/services/auth";
+import { restaurantService } from "@/services/restaurants";
 import { useUIStore } from "@/stores/ui-store";
+
+const CUISINE_SHORTCUTS = [
+  "North Indian",
+  "South Indian",
+  "Street Food",
+  "Biryani",
+  "Chinese",
+  "Healthy",
+  "Desserts",
+  "Seafood",
+];
 
 const SUGGESTED_PROMPTS = [
   "Find Jain-friendly dinner under ₹500.",
-  "Show me the best vegetarian restaurants nearby.",
-  "I want something spicy and affordable.",
-  "Find paneer dishes without peanuts.",
-  "Help me choose dinner for two.",
+  "Find spicy South Indian food.",
+  "Show vegetarian options without peanuts.",
+  "Recommend dinner for two in Bengaluru.",
 ];
 
 export default function HomePage() {
@@ -26,6 +47,19 @@ export default function HomePage() {
 
   const { data: user } = useCurrentUser();
   const { selectedCity, setPendingPrompt } = useUIStore();
+
+  const { data: featured, isLoading: featuredLoading } = useQuery({
+    queryKey: ["featured-restaurants", selectedCity],
+    queryFn: () =>
+      restaurantService.list({
+        city: selectedCity,
+        is_open: true,
+        min_rating: 4.0,
+        user_city: selectedCity,
+        page: 1,
+        page_size: 4,
+      }),
+  });
 
   async function handlePromptSubmit(text: string) {
     const trimmed = text.trim();
@@ -44,27 +78,30 @@ export default function HomePage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-20">
-      <div className="grid items-center gap-12 lg:grid-cols-12">
+    <div className="w-full px-4 py-8 sm:px-6 lg:px-8 lg:py-10 space-y-12">
+      <section className="grid items-center gap-8 lg:grid-cols-12">
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35 }}
+          transition={{ duration: 0.2 }}
           className="lg:col-span-7 space-y-6"
         >
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#E5E0D5] bg-white px-3.5 py-1.5 text-xs font-medium text-[#17452F]">
-            <Sparkles className="h-3.5 w-3.5 text-[#D99A38]" />
-            Editorial AI Food Concierge · Sample Dataset · 6 Cities · 120 Demo Kitchens
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#F3E9DC] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#D85D12]">
+            <Sparkles className="h-3.5 w-3.5 text-[#F47721]" />
+            Sample Dataset · 6 Cities · 120 Demo Kitchens
           </div>
 
-          <h1 className="font-serif-display text-4xl leading-tight tracking-tight text-[#17452F] sm:text-5xl lg:text-6xl">
-            Your food. Your mood. Your Genie.
+          <h1 className="font-display text-4xl font-extrabold leading-[1.1] tracking-tight text-[#29231F] sm:text-5xl xl:text-6xl">
+            Cravings?{" "}
+            <span className="font-editorial italic text-[#F47721]">
+              Let Genie Handle It.
+            </span>
           </h1>
 
-          <p className="max-w-xl text-base leading-relaxed text-[#292D29]/80 sm:text-lg">
-            Tell Genie what you&apos;re craving. Explore our synthetic demo dataset of
-            120 kitchens and 3,000 dishes—with server-enforced dietary guardrails and
-            simulated availability &amp; delivery ETAs.
+          <p className="max-w-2xl text-base leading-relaxed text-[#76675B]">
+            Discover sample Indian restaurants, explore menus with dietary and
+            allergen guardrails, and order naturally through our MCP-powered AI
+            concierge. Availability, ratings, and ETAs are simulated.
           </p>
 
           <form
@@ -72,9 +109,9 @@ export default function HomePage() {
               e.preventDefault();
               void handlePromptSubmit(prompt);
             }}
-            className="rounded-xl border border-[#E5E0D5] bg-white p-2 shadow-sm focus-within:border-[#246B45]"
+            className="rounded-2xl border border-[#F3E9DC] bg-white p-2 shadow-sm focus-within:border-[#F47721]"
           >
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <label htmlFor="hero-genie-input" className="sr-only">
                 Ask Genie what you are craving
               </label>
@@ -83,13 +120,13 @@ export default function HomePage() {
                 type="text"
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="e.g., Order something spicy under ₹300 without peanuts..."
-                className="flex-1 bg-transparent px-3 py-2.5 text-sm text-[#292D29] placeholder:text-[#292D29]/45 focus:outline-none sm:text-base"
+                placeholder="e.g., Order spicy veg dinner under ₹300 without peanuts..."
+                className="flex-1 bg-transparent px-3 py-2.5 text-sm text-[#29231F] placeholder:text-[#76675B]/60 focus:outline-none sm:text-base"
               />
               <button
                 type="submit"
                 disabled={submitting || !prompt.trim()}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#246B45] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#17452F] disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#F47721] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#D85D12] disabled:opacity-50"
               >
                 <span>{submitting ? "Starting..." : "Ask Genie"}</span>
                 <Send className="h-4 w-4" />
@@ -97,78 +134,146 @@ export default function HomePage() {
             </div>
           </form>
 
-          <div className="space-y-2.5">
-            <p className="text-xs font-medium uppercase tracking-wider text-[#292D29]/55">
-              Try asking Genie
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {SUGGESTED_PROMPTS.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => void handlePromptSubmit(item)}
-                  className="rounded-lg border border-[#E5E0D5] bg-white px-3 py-1.5 text-xs font-medium text-[#292D29] transition-colors hover:border-[#246B45] hover:text-[#17452F]"
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
+          <div className="flex flex-wrap gap-2">
+            {SUGGESTED_PROMPTS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => void handlePromptSubmit(item)}
+                className="rounded-xl border border-[#F3E9DC] bg-white px-3 py-1.5 text-xs font-medium text-[#29231F] transition-colors hover:border-[#F47721] hover:text-[#D85D12]"
+              >
+                {item}
+              </button>
+            ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 pt-2">
+          <div className="flex flex-wrap items-center gap-4 pt-1">
             <Link
               href="/discover"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-[#246B45] hover:text-[#17452F]"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#F3E9DC] bg-white px-4 py-2.5 text-sm font-semibold text-[#29231F] transition-colors hover:border-[#F47721] hover:text-[#D85D12]"
             >
-              <Compass className="h-4 w-4" />
-              Browse all 120 restaurants
+              <Compass className="h-4 w-4 text-[#F47721]" />
+              Explore Restaurants
               <ArrowRight className="h-4 w-4" />
             </Link>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#76675B]">
+              <ShieldCheck className="h-4 w-4 text-[#287A50]" />
+              Explicit confirmation required before placing any order
+            </span>
           </div>
         </motion.div>
 
         <div className="lg:col-span-5">
-          <div className="rounded-2xl border border-[#E5E0D5] bg-white p-6 shadow-sm space-y-6">
-            <div className="aspect-[4/3] overflow-hidden rounded-xl bg-[#17452F] p-6 text-white flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium">
-                  MCP Demo Commerce
-                </span>
-                <Utensils className="h-5 w-5 text-[#D99A38]" />
-              </div>
-              <div>
-                <p className="font-serif-display text-2xl leading-snug">
-                  Sample menus across Bengaluru, Mumbai, Delhi, Hyderabad, Chennai &amp; Pune.
-                </p>
-                <p className="mt-2 text-xs text-white/75">
-                  3,000 sample dishes · Simulated availability, ratings &amp; ETAs
-                </p>
-              </div>
+          <div className="overflow-hidden rounded-2xl border border-[#F3E9DC] bg-white shadow-sm">
+            <div className="relative aspect-[4/3] w-full">
+              <Image
+                src="/images/hero-street-food.jpg"
+                alt="Warm Indian street food spread with dosa, chaat, and paneer tikka"
+                fill
+                priority
+                className="object-cover"
+              />
             </div>
-
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <div className="rounded-lg border border-[#E5E0D5] bg-[#F8F6F0] p-3.5">
-                <ShieldCheck className="h-4 w-4 text-[#246B45]" />
-                <p className="mt-2 font-semibold text-[#17452F]">
-                  Allergen Guardrails
-                </p>
-                <p className="mt-0.5 text-xs text-[#292D29]/70">
-                  Server-enforced veg, Jain &amp; allergen safety.
-                </p>
-              </div>
-              <div className="rounded-lg border border-[#E5E0D5] bg-[#F8F6F0] p-3.5">
-                <Sparkles className="h-4 w-4 text-[#D99A38]" />
-                <p className="mt-2 font-semibold text-[#17452F]">
-                  Explicit Confirmation
-                </p>
-                <p className="mt-0.5 text-xs text-[#292D29]/70">
-                  Preview totals &amp; ETA before any order is placed.
-                </p>
-              </div>
+            <div className="flex items-center justify-between border-t border-[#F3E9DC] bg-white px-5 py-3.5 text-xs">
+              <span className="font-semibold text-[#29231F]">
+                Demo Showcase · 3,000 Sample Dishes
+              </span>
+              <span className="rounded-full bg-[#F4CB69]/35 px-2.5 py-0.5 font-semibold text-[#B76A17]">
+                MCP-Powered
+              </span>
             </div>
           </div>
         </div>
-      </div>
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-2xl font-bold text-[#29231F]">
+            Explore by Cuisine
+          </h2>
+          <Link
+            href="/discover"
+            className="text-xs font-semibold text-[#D85D12] hover:underline"
+          >
+            View all
+          </Link>
+        </div>
+        <div className="flex flex-wrap gap-2.5">
+          {CUISINE_SHORTCUTS.map((cuisine) => (
+            <Link
+              key={cuisine}
+              href={`/discover?cuisine=${encodeURIComponent(cuisine)}`}
+              className="rounded-xl border border-[#F3E9DC] bg-white px-4 py-2 text-sm font-semibold text-[#29231F] transition-colors hover:border-[#F47721] hover:bg-[#F47721]/5 hover:text-[#D85D12]"
+            >
+              {cuisine}
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="font-display text-2xl font-bold text-[#29231F]">
+              Popular Sample Kitchens in {selectedCity}
+            </h2>
+            <p className="text-xs text-[#76675B]">
+              Simulated ratings &amp; delivery estimates from the competition dataset.
+            </p>
+          </div>
+          <Link
+            href="/discover"
+            className="text-xs font-semibold text-[#D85D12] hover:underline"
+          >
+            Browse all
+          </Link>
+        </div>
+
+        {featuredLoading ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-36 animate-pulse rounded-2xl border border-[#F3E9DC] bg-white"
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {(featured?.items || []).map((r) => (
+              <Link
+                key={r.id}
+                href={`/discover/${r.id}`}
+                className="group flex flex-col justify-between rounded-2xl border border-[#F3E9DC] bg-white p-5 transition-all hover:border-[#F47721] hover:shadow-sm"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#F47721]">
+                      {r.cuisine} · {r.city}
+                    </span>
+                    <h3 className="mt-1 font-display text-lg font-bold text-[#29231F] group-hover:text-[#D85D12]">
+                      {r.name}
+                    </h3>
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#F5B544]/20 px-2.5 py-0.5 text-xs font-bold text-[#B76A17] tabular-nums">
+                    <Star className="h-3 w-3 fill-[#F5B544] text-[#F5B544]" />
+                    {r.rating}
+                  </span>
+                </div>
+                <div className="mt-4 flex items-center justify-between border-t border-[#F3E9DC] pt-3 text-xs font-medium text-[#76675B]">
+                  <span className="tabular-nums">{"₹".repeat(r.price_band)}</span>
+                  {r.eta && (
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      <Clock className="h-3.5 w-3.5 text-[#F47721]" />
+                      ~{r.eta.total_eta_minutes}m simulated ETA
+                    </span>
+                  )}
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

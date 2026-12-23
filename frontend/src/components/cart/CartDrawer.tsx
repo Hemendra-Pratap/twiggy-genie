@@ -17,7 +17,7 @@ export function CartDrawer() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={closeCart}
-            className="fixed inset-0 z-50 bg-[#292D29]/40 backdrop-blur-[1px]"
+            className="fixed inset-0 z-50 bg-[#29231F]/40 backdrop-blur-[1px]"
           />
           <motion.aside
             initial={{ x: "100%" }}
@@ -25,12 +25,12 @@ export function CartDrawer() {
             exit={{ x: "100%" }}
             transition={{ type: "spring", damping: 28, stiffness: 280 }}
             aria-label="Shopping cart"
-            className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-[#E5E0D5] bg-[#FFFFFF] shadow-xl"
+            className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-[#F3E9DC] bg-[#FFFFFF] shadow-xl"
           >
-            <div className="flex items-center justify-between border-b border-[#E5E0D5] px-5 py-4">
+            <div className="flex items-center justify-between border-b border-[#F3E9DC] px-5 py-4">
               <div className="flex items-center gap-2">
-                <ShoppingBag className="h-5 w-5 text-[#246B45]" />
-                <h2 className="font-serif-display text-xl text-[#17452F]">
+                <ShoppingBag className="h-5 w-5 text-[#F47721]" />
+                <h2 className="font-display text-lg font-bold text-[#29231F]">
                   Your Cart
                 </h2>
               </div>
@@ -38,7 +38,7 @@ export function CartDrawer() {
                 type="button"
                 onClick={closeCart}
                 aria-label="Close cart"
-                className="rounded-md p-1.5 text-[#292D29]/70 hover:bg-[#F8F6F0]"
+                className="rounded-xl p-1.5 text-[#76675B] hover:bg-[#F3E9DC]/60"
               >
                 <X className="h-5 w-5" />
               </button>

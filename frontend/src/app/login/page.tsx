@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { Eye, EyeOff, Flame } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { QUERY_KEYS } from "@/hooks/use-commerce";
 import { authService } from "@/services/auth";
@@ -21,6 +22,7 @@ export default function LoginPage() {
   const router = useRouter();
   const qc = useQueryClient();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -40,46 +42,64 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md px-4 py-16">
-      <div className="rounded-xl border border-[#E5E0D5] bg-white p-6 shadow-sm">
-        <h1 className="font-serif-display text-3xl text-[#17452F]">Sign in</h1>
-        <p className="mt-1 text-xs text-[#292D29]/70">
-          Access your dietary profile, cart, and Genie conversations.
+    <div className="mx-auto max-w-md px-4 py-14">
+      <div className="rounded-2xl border border-[#F3E9DC] bg-white p-6 shadow-sm">
+        <div className="flex items-center gap-2 text-[#F47721]">
+          <Flame className="h-5 w-5" />
+          <span className="font-display text-sm font-bold uppercase tracking-wider">
+            Twiggy Genie
+          </span>
+        </div>
+        <h1 className="mt-2 font-display text-3xl font-extrabold text-[#29231F]">
+          Welcome back
+        </h1>
+        <p className="mt-1 text-xs text-[#76675B]">
+          Access your dietary profile, persistent cart, and Genie conversations.
         </p>
 
         <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4">
           <div>
-            <label htmlFor="login-email" className="block text-xs font-medium">
+            <label htmlFor="login-email" className="block text-xs font-semibold">
               Email
             </label>
             <input
               id="login-email"
               type="email"
               {...register("email")}
-              className="mt-1 w-full rounded-md border border-[#E5E0D5] bg-[#F8F6F0] px-3 py-2 text-sm focus:border-[#246B45] focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-[#F3E9DC] bg-[#FFFCF7] px-3.5 py-2 text-sm focus:border-[#F47721] focus:outline-none"
             />
             {errors.email && (
-              <p className="mt-1 text-xs text-red-700">{errors.email.message}</p>
+              <p className="mt-1 text-xs text-[#C43D32]">{errors.email.message}</p>
             )}
           </div>
 
           <div>
-            <label htmlFor="login-password" className="block text-xs font-medium">
+            <label htmlFor="login-password" className="block text-xs font-semibold">
               Password
             </label>
-            <input
-              id="login-password"
-              type="password"
-              {...register("password")}
-              className="mt-1 w-full rounded-md border border-[#E5E0D5] bg-[#F8F6F0] px-3 py-2 text-sm focus:border-[#246B45] focus:outline-none"
-            />
+            <div className="relative mt-1">
+              <input
+                id="login-password"
+                type={showPassword ? "text" : "password"}
+                {...register("password")}
+                className="w-full rounded-xl border border-[#F3E9DC] bg-[#FFFCF7] px-3.5 py-2 pr-10 text-sm focus:border-[#F47721] focus:outline-none"
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-2.5 top-2.5 text-[#76675B] hover:text-[#29231F]"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             {errors.password && (
-              <p className="mt-1 text-xs text-red-700">{errors.password.message}</p>
+              <p className="mt-1 text-xs text-[#C43D32]">{errors.password.message}</p>
             )}
           </div>
 
           {serverError && (
-            <div className="rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+            <div className="rounded-xl border border-[#C43D32]/25 bg-[#C43D32]/5 p-3 text-xs text-[#C43D32]">
               {serverError}
             </div>
           )}
@@ -87,15 +107,15 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full rounded-md bg-[#246B45] py-2.5 text-sm font-medium text-white hover:bg-[#17452F] disabled:opacity-50"
+            className="w-full rounded-xl bg-[#F47721] py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#D85D12] disabled:opacity-50"
           >
             {isSubmitting ? "Signing in..." : "Sign in"}
           </button>
         </form>
 
-        <p className="mt-4 text-center text-xs text-[#292D29]/70">
+        <p className="mt-4 text-center text-xs text-[#76675B]">
           New to Twiggy Genie?{" "}
-          <Link href="/register" className="font-semibold text-[#246B45] hover:underline">
+          <Link href="/register" className="font-semibold text-[#D85D12] hover:underline">
             Create an account
           </Link>
         </p>

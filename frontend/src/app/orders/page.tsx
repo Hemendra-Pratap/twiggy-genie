@@ -37,23 +37,19 @@ export default function OrdersPage() {
   }
 
   if (userLoading) {
-    return (
-      <div className="mx-auto max-w-5xl px-4 py-12 text-sm text-[#292D29]/60">
-        Loading...
-      </div>
-    );
+    return <div className="px-6 py-12 text-sm text-[#76675B]">Loading...</div>;
   }
 
   if (!user) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <Package className="mx-auto h-10 w-10 text-[#246B45]" />
-        <h1 className="mt-4 font-serif-display text-3xl text-[#17452F]">
+        <Package className="mx-auto h-10 w-10 text-[#F47721]" />
+        <h1 className="mt-4 font-display text-3xl font-extrabold text-[#29231F]">
           Sign in to view your orders
         </h1>
         <Link
           href="/login"
-          className="mt-5 inline-block rounded-md bg-[#246B45] px-5 py-2 text-sm font-medium text-white hover:bg-[#17452F]"
+          className="mt-5 inline-block rounded-xl bg-[#F47721] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#D85D12]"
         >
           Sign in
         </Link>
@@ -62,33 +58,37 @@ export default function OrdersPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-      <h1 className="font-serif-display text-3xl text-[#17452F]">Your Orders</h1>
-      <p className="mt-1 text-sm text-[#292D29]/75">
-        Track active deliveries and review past order snapshots.
-      </p>
+    <div className="w-full px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+      <div>
+        <h1 className="font-display text-3xl font-extrabold text-[#29231F]">
+          Your Orders
+        </h1>
+        <p className="mt-1 text-sm text-[#76675B]">
+          Track active deliveries and review past order snapshots.
+        </p>
+      </div>
 
       {errorMsg && (
-        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+        <div className="rounded-xl border border-[#C43D32]/25 bg-[#C43D32]/5 px-4 py-3 text-xs text-[#C43D32]">
           {errorMsg}
         </div>
       )}
 
       {isLoading ? (
-        <p className="mt-8 text-sm text-[#292D29]/60">Loading orders...</p>
+        <p className="text-sm text-[#76675B]">Loading orders...</p>
       ) : !orders || orders.length === 0 ? (
-        <div className="mt-8 rounded-xl border border-[#E5E0D5] bg-white p-10 text-center">
-          <Package className="mx-auto h-10 w-10 text-[#292D29]/25" />
-          <p className="mt-3 text-sm font-medium text-[#292D29]">No orders yet</p>
+        <div className="rounded-2xl border border-[#F3E9DC] bg-white p-10 text-center">
+          <Package className="mx-auto h-10 w-10 text-[#76675B]/35" />
+          <p className="mt-3 text-sm font-semibold text-[#29231F]">No orders yet</p>
           <Link
             href="/discover"
-            className="mt-3 inline-block text-xs font-semibold text-[#246B45] hover:underline"
+            className="mt-3 inline-block text-xs font-semibold text-[#D85D12] hover:underline"
           >
             Browse restaurants
           </Link>
         </div>
       ) : (
-        <div className="mt-6 space-y-5">
+        <div className="space-y-5">
           {orders.map((order) => {
             const currentIdx = LIFECYCLE_STEPS.indexOf(order.status);
             const canCancel =
@@ -97,25 +97,25 @@ export default function OrdersPage() {
             return (
               <div
                 key={order.id}
-                className="rounded-xl border border-[#E5E0D5] bg-white p-5 space-y-4"
+                className="rounded-2xl border border-[#F3E9DC] bg-white p-5 space-y-4"
               >
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E5E0D5] pb-3">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#F3E9DC] pb-3">
                   <div>
-                    <p className="text-xs font-medium text-[#292D29]/60">
+                    <p className="text-xs font-semibold text-[#76675B]">
                       Order #{order.id.slice(0, 8)} · Restaurant{" "}
                       {order.restaurant_id || "N/A"}
                     </p>
-                    <p className="mt-0.5 text-sm font-medium text-[#292D29]">
+                    <p className="mt-0.5 text-sm font-semibold text-[#29231F]">
                       Deliver to: {order.delivery_address}
                     </p>
                   </div>
                   <div className="text-right">
-                    <span className="tabular-nums text-lg font-semibold text-[#17452F]">
+                    <span className="tabular-nums text-lg font-bold text-[#D85D12]">
                       ₹{order.total_amount}
                     </span>
                     {order.estimated_delivery_minutes && (
-                      <p className="flex items-center justify-end gap-1 text-xs text-[#292D29]/65">
-                        <Clock className="h-3 w-3 text-[#246B45]" />~
+                      <p className="flex items-center justify-end gap-1 text-xs text-[#76675B]">
+                        <Clock className="h-3 w-3 text-[#F47721]" />~
                         {order.estimated_delivery_minutes} mins
                       </p>
                     )}
@@ -123,7 +123,7 @@ export default function OrdersPage() {
                 </div>
 
                 {order.status === "CANCELLED" ? (
-                  <div className="flex items-center gap-2 rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
+                  <div className="flex items-center gap-2 rounded-xl bg-[#C43D32]/10 px-3 py-2 text-xs font-semibold text-[#C43D32]">
                     <XCircle className="h-4 w-4" />
                     Cancelled: {order.cancellation_reason || "Cancelled"}
                   </div>
@@ -136,15 +136,15 @@ export default function OrdersPage() {
                           <div
                             className={`mx-auto flex h-6 w-6 items-center justify-center rounded-full ${
                               reached
-                                ? "bg-[#246B45] text-white"
-                                : "border border-[#E5E0D5] bg-[#F8F6F0] text-[#292D29]/40"
+                                ? "bg-[#F47721] text-white"
+                                : "border border-[#F3E9DC] bg-[#FFFCF7] text-[#76675B]/45"
                             }`}
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
                           </div>
                           <p
-                            className={`truncate font-medium ${
-                              reached ? "text-[#17452F]" : "text-[#292D29]/45"
+                            className={`truncate font-semibold ${
+                              reached ? "text-[#29231F]" : "text-[#76675B]/55"
                             }`}
                           >
                             {step.replace(/_/g, " ")}
@@ -155,16 +155,16 @@ export default function OrdersPage() {
                   </div>
                 )}
 
-                <ul className="divide-y divide-[#E5E0D5] text-xs">
+                <ul className="divide-y divide-[#F3E9DC] text-xs">
                   {order.items.map((item) => (
                     <li
                       key={item.id}
-                      className="flex items-center justify-between py-1.5"
+                      className="flex items-center justify-between py-2"
                     >
-                      <span>
+                      <span className="font-medium text-[#29231F]">
                         {item.quantity} × {item.dish_name_snapshot}
                       </span>
-                      <span className="tabular-nums font-medium">
+                      <span className="tabular-nums font-bold text-[#29231F]">
                         ₹{item.unit_price * item.quantity}
                       </span>
                     </li>
@@ -177,7 +177,7 @@ export default function OrdersPage() {
                       type="button"
                       disabled={busyId === order.id}
                       onClick={() => void handleCancel(order.id)}
-                      className="rounded-md border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                      className="rounded-xl border border-[#C43D32]/40 px-3.5 py-1.5 text-xs font-semibold text-[#C43D32] hover:bg-[#C43D32]/5 disabled:opacity-50"
                     >
                       {busyId === order.id ? "Cancelling..." : "Cancel Order"}
                     </button>

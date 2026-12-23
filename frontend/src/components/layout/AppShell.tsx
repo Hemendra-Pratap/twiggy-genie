@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
   Compass,
+  Flame,
   MapPin,
   Menu,
   Package,
@@ -38,8 +39,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const city = user?.profile?.city || selectedCity;
   const cartCount = cart?.total_items ?? 0;
-  const showPersistentCart =
-    pathname.startsWith("/discover") || pathname.startsWith("/genie");
 
   async function handleDemoLogin() {
     await authService.startDemoSession(city);
@@ -56,19 +55,19 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-40 border-b border-[#E5E0D5] bg-[#FFFFFF]/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+    <div className="flex min-h-screen flex-col bg-[#FFFCF7] text-[#29231F]">
+      <header className="sticky top-0 z-40 border-b border-[#F3E9DC] bg-[#FFFFFF]/95 backdrop-blur-sm">
+        <div className="flex h-16 w-full items-center justify-between px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-6">
             <Link
               href="/"
-              className="flex items-center gap-2 text-[#17452F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#246B45]"
+              className="flex items-center gap-2.5 text-[#29231F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F47721]"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-md bg-[#246B45] text-white">
-                <Sparkles className="h-4 w-4" />
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F47721] text-white shadow-sm">
+                <Flame className="h-5 w-5" />
               </span>
-              <span className="font-serif-display text-xl tracking-tight">
-                Twiggy Genie
+              <span className="font-display text-xl font-bold tracking-tight">
+                Twiggy <span className="text-[#F47721]">Genie</span>
               </span>
             </Link>
 
@@ -79,10 +78,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link
                     key={href}
                     href={href}
-                    className={`flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
                       active
-                        ? "bg-[#246B45]/10 text-[#17452F]"
-                        : "text-[#292D29]/75 hover:bg-[#F8F6F0] hover:text-[#17452F]"
+                        ? "bg-[#F47721]/10 text-[#D85D12]"
+                        : "text-[#76675B] hover:bg-[#F3E9DC]/60 hover:text-[#29231F]"
                     }`}
                   >
                     <Icon className="h-4 w-4" />
@@ -94,8 +93,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="hidden items-center gap-1.5 rounded-md border border-[#E5E0D5] bg-[#F8F6F0] px-2.5 py-1.5 text-xs font-medium text-[#292D29] sm:flex">
-              <MapPin className="h-3.5 w-3.5 text-[#246B45]" />
+            <div className="hidden items-center gap-1.5 rounded-xl border border-[#F3E9DC] bg-[#FFFCF7] px-3 py-1.5 text-xs font-medium text-[#29231F] sm:flex">
+              <MapPin className="h-3.5 w-3.5 text-[#F47721]" />
               <label htmlFor="city-select" className="sr-only">
                 City
               </label>
@@ -119,12 +118,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               type="button"
               onClick={openCart}
               aria-label="Open cart"
-              className="relative flex items-center gap-1.5 rounded-md border border-[#E5E0D5] bg-white px-3 py-1.5 text-sm font-medium text-[#292D29] transition-colors hover:border-[#246B45] hover:text-[#17452F]"
+              className="relative flex items-center gap-1.5 rounded-xl border border-[#F3E9DC] bg-white px-3 py-1.5 text-sm font-semibold text-[#29231F] transition-colors hover:border-[#F47721] hover:text-[#D85D12] lg:hidden"
             >
-              <ShoppingBag className="h-4 w-4 text-[#246B45]" />
+              <ShoppingBag className="h-4 w-4 text-[#F47721]" />
               <span className="hidden sm:inline">Cart</span>
               {cartCount > 0 && (
-                <span className="tabular-nums rounded-full bg-[#246B45] px-1.5 py-0.5 text-xs font-semibold text-white">
+                <span className="tabular-nums rounded-full bg-[#F47721] px-1.5 py-0.5 text-xs font-bold text-white">
                   {cartCount}
                 </span>
               )}
@@ -134,15 +133,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               <div className="hidden items-center gap-2 sm:flex">
                 <Link
                   href="/profile"
-                  className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium text-[#292D29] hover:bg-[#F8F6F0]"
+                  className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-sm font-medium text-[#29231F] hover:bg-[#F3E9DC]/60"
                 >
-                  <UserIcon className="h-4 w-4 text-[#246B45]" />
+                  <UserIcon className="h-4 w-4 text-[#F47721]" />
                   <span>{user.profile?.full_name || user.email.split("@")[0]}</span>
                 </Link>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="rounded-md px-2.5 py-1.5 text-xs font-medium text-[#292D29]/70 hover:bg-[#F8F6F0]"
+                  className="rounded-xl px-2.5 py-1.5 text-xs font-medium text-[#76675B] hover:bg-[#F3E9DC]/60"
                 >
                   Log out
                 </button>
@@ -152,13 +151,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   onClick={handleDemoLogin}
-                  className="rounded-md border border-[#246B45] px-3 py-1.5 text-xs font-medium text-[#246B45] transition-colors hover:bg-[#246B45]/5"
+                  className="rounded-xl border border-[#F47721] px-3.5 py-1.5 text-xs font-semibold text-[#D85D12] transition-colors hover:bg-[#F47721]/10"
                 >
                   Try Demo
                 </button>
                 <Link
                   href="/login"
-                  className="rounded-md bg-[#246B45] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#17452F]"
+                  className="rounded-xl bg-[#F47721] px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#D85D12]"
                 >
                   Sign in
                 </Link>
@@ -169,7 +168,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle menu"
-              className="rounded-md p-2 text-[#292D29] md:hidden"
+              className="rounded-xl p-2 text-[#29231F] md:hidden"
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -177,35 +176,35 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         {mobileMenuOpen && (
-          <div className="border-t border-[#E5E0D5] bg-white px-4 py-3 md:hidden">
+          <div className="border-t border-[#F3E9DC] bg-white px-4 py-3 md:hidden">
             <nav className="flex flex-col gap-1">
               {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
                 <Link
                   key={href}
                   href={href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-[#292D29] hover:bg-[#F8F6F0]"
+                  className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#29231F] hover:bg-[#F3E9DC]/60"
                 >
-                  <Icon className="h-4 w-4 text-[#246B45]" />
+                  <Icon className="h-4 w-4 text-[#F47721]" />
                   {label}
                 </Link>
               ))}
               {!user ? (
-                <div className="mt-2 flex gap-2 border-t border-[#E5E0D5] pt-2">
+                <div className="mt-2 flex gap-2 border-t border-[#F3E9DC] pt-3">
                   <button
                     type="button"
                     onClick={() => {
                       setMobileMenuOpen(false);
                       void handleDemoLogin();
                     }}
-                    className="flex-1 rounded-md border border-[#246B45] px-3 py-2 text-xs font-medium text-[#246B45]"
+                    className="flex-1 rounded-xl border border-[#F47721] px-3 py-2 text-xs font-semibold text-[#D85D12]"
                   >
                     Try Demo
                   </button>
                   <Link
                     href="/login"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="flex-1 rounded-md bg-[#246B45] px-3 py-2 text-center text-xs font-medium text-white"
+                    className="flex-1 rounded-xl bg-[#F47721] px-3 py-2 text-center text-xs font-semibold text-white"
                   >
                     Sign in
                   </Link>
@@ -217,7 +216,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     setMobileMenuOpen(false);
                     void handleLogout();
                   }}
-                  className="mt-2 rounded-md border border-[#E5E0D5] px-3 py-2 text-left text-xs font-medium text-[#292D29]"
+                  className="mt-2 rounded-xl border border-[#F3E9DC] px-3 py-2 text-left text-xs font-medium text-[#29231F]"
                 >
                   Log out ({user.email})
                 </button>
@@ -227,29 +226,29 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       </header>
 
-      <div className="flex flex-1">
+      <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_370px]">
         <main className="min-w-0 flex-1">{children}</main>
-        {showPersistentCart && (
-          <aside
-            aria-label="Persistent cart sidebar"
-            className="hidden w-[360px] shrink-0 flex-col border-l border-[#E5E0D5] bg-white lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh-4rem)]"
-          >
-            <div className="flex items-center gap-2 border-b border-[#E5E0D5] px-5 py-3.5">
-              <ShoppingBag className="h-4 w-4 text-[#246B45]" />
-              <h2 className="font-serif-display text-lg text-[#17452F]">
+        <aside
+          aria-label="Persistent cart sidebar"
+          className="hidden flex-col border-l border-[#F3E9DC] bg-white lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh-4rem)]"
+        >
+          <div className="flex items-center justify-between border-b border-[#F3E9DC] px-5 py-4">
+            <div className="flex items-center gap-2">
+              <ShoppingBag className="h-4 w-4 text-[#F47721]" />
+              <h2 className="font-display text-base font-bold text-[#29231F]">
                 Your Cart
               </h2>
-              {cartCount > 0 && (
-                <span className="tabular-nums rounded-full bg-[#246B45]/10 px-2 py-0.5 text-xs font-semibold text-[#17452F]">
-                  {cartCount}
-                </span>
-              )}
             </div>
-            <div className="min-h-0 flex-1">
-              <CartContent />
-            </div>
-          </aside>
-        )}
+            {cartCount > 0 && (
+              <span className="tabular-nums rounded-full bg-[#F47721]/15 px-2.5 py-0.5 text-xs font-bold text-[#D85D12]">
+                {cartCount} {cartCount === 1 ? "item" : "items"}
+              </span>
+            )}
+          </div>
+          <div className="min-h-0 flex-1">
+            <CartContent />
+          </div>
+        </aside>
       </div>
       <CartDrawer />
     </div>

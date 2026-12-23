@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Loader2,
   MessageSquarePlus,
+  RefreshCw,
   Send,
   Sparkles,
   Wrench,
@@ -29,23 +30,31 @@ interface ToolTraceItem {
 
 const TOOL_LABELS: Record<string, string> = {
   search_restaurants: "Searching restaurants...",
-  get_menu: "Checking menu options...",
-  add_to_cart: "Adding items to your cart...",
-  view_cart: "Inspecting your cart...",
-  preview_order: "Preparing your order preview...",
-  place_order: "Placing your confirmed order...",
-  track_order: "Checking your order status...",
-  cancel_order: "Cancelling your order...",
+  get_menu: "Retrieving restaurant menu...",
+  add_to_cart: "Adding items to cart...",
+  view_cart: "Reviewing cart...",
+  preview_order: "Preparing order preview...",
+  place_order: "Placing confirmed order...",
+  track_order: "Checking order status...",
+  cancel_order: "Cancelling order...",
 };
+
+const QUICK_PROMPTS = [
+  "Find Jain-friendly dinner under ₹500.",
+  "Find spicy South Indian food.",
+  "Show vegetarian options.",
+  "Find a restaurant near my selected city.",
+];
 
 export default function GeniePage() {
   const qc = useQueryClient();
   const { data: user, isLoading: userLoading } = useCurrentUser();
   const { data: conversations } = useConversations(Boolean(user));
-  const { pendingPrompt, setPendingPrompt, selectedCity, openCart } = useUIStore();
+  const { pendingPrompt, setPendingPrompt, selectedCity } = useUIStore();
 
   const [activeId, setActiveId] = useState<string | null>(null);
   const [input, setInput] = useState("");
+  const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
   const [streamingText, setStreamingText] = useState("");
   const [toolTrace, setToolTrace] = useState<ToolTraceItem[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -76,12 +85,14 @@ export default function GeniePage() {
     setStreamingText("");
     setToolTrace([]);
     setErrorMsg(null);
+    setLastFailedPrompt(null);
   }
 
   async function sendMessage(text: string) {
     const trimmed = text.trim();
     if (!trimmed || isStreaming) return;
     setErrorMsg(null);
+    setLastFailedPrompt(null);
     setInput("");
     setStreamingText("");
     setToolTrace([]);
@@ -134,6 +145,7 @@ export default function GeniePage() {
             setStreamingText((prev) => prev + String(ev.data.text || ""));
           } else if (ev.event === "error") {
             setErrorMsg(String(ev.data.detail || "Agent error"));
+            setLastFailedPrompt(trimmed);
           } else if (ev.event === "message_complete") {
             void qc.invalidateQueries({
               queryKey: QUERY_KEYS.conversation(convId!),
@@ -146,6 +158,7 @@ export default function GeniePage() {
       setErrorMsg(
         err instanceof Error ? err.message : "Failed to communicate with Genie"
       );
+      setLastFailedPrompt(trimmed);
     } finally {
       setIsStreaming(false);
       abortRef.current = null;
@@ -159,20 +172,18 @@ export default function GeniePage() {
 
   if (userLoading) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-12 text-sm text-[#292D29]/60">
-        Loading Genie...
-      </div>
+      <div className="px-6 py-12 text-sm text-[#76675B]">Loading Genie...</div>
     );
   }
 
   if (!user) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <Sparkles className="mx-auto h-10 w-10 text-[#246B45]" />
-        <h1 className="mt-4 font-serif-display text-3xl text-[#17452F]">
+        <Sparkles className="mx-auto h-10 w-10 text-[#F47721]" />
+        <h1 className="mt-4 font-display text-3xl font-extrabold text-[#29231F]">
           Sign in to chat with Genie
         </h1>
-        <p className="mt-2 text-sm text-[#292D29]/75">
+        <p className="mt-2 text-sm text-[#76675B]">
           Genie uses your dietary profile, allergens, and cart to safely discover and order meals.
         </p>
         <div className="mt-6 flex justify-center gap-3">
@@ -182,13 +193,13 @@ export default function GeniePage() {
               await authService.startDemoSession(selectedCity);
               await qc.invalidateQueries({ queryKey: QUERY_KEYS.me });
             }}
-            className="rounded-md border border-[#246B45] px-4 py-2 text-sm font-medium text-[#246B45] hover:bg-[#246B45]/5"
+            className="rounded-xl border border-[#F47721] px-4 py-2 text-sm font-semibold text-[#D85D12] hover:bg-[#F47721]/10"
           >
             Start Demo Session
           </button>
           <Link
             href="/login"
-            className="rounded-md bg-[#246B45] px-4 py-2 text-sm font-medium text-white hover:bg-[#17452F]"
+            className="rounded-xl bg-[#F47721] px-5 py-2 text-sm font-semibold text-white hover:bg-[#D85D12]"
           >
             Sign in
           </Link>
@@ -198,12 +209,12 @@ export default function GeniePage() {
   }
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-4rem)] max-w-7xl">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-[#E5E0D5] bg-white p-4 md:flex">
+    <div className="flex h-[calc(100vh-4rem)] w-full">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-[#F3E9DC] bg-white p-4 md:flex">
         <button
           type="button"
           onClick={() => void handleNewConversation()}
-          className="flex w-full items-center justify-center gap-2 rounded-md bg-[#246B45] px-3 py-2 text-xs font-semibold text-white hover:bg-[#17452F]"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#F47721] px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#D85D12]"
         >
           <MessageSquarePlus className="h-4 w-4" />
           New Chat
@@ -217,13 +228,14 @@ export default function GeniePage() {
               onClick={() => {
                 setActiveId(c.id);
                 setErrorMsg(null);
+                setLastFailedPrompt(null);
                 setStreamingText("");
                 setToolTrace([]);
               }}
-              className={`w-full truncate rounded-md px-3 py-2 text-left text-xs font-medium transition-colors ${
+              className={`w-full truncate rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors ${
                 c.id === effectiveActiveId
-                  ? "bg-[#246B45]/10 text-[#17452F]"
-                  : "text-[#292D29]/75 hover:bg-[#F8F6F0]"
+                  ? "bg-[#F47721]/10 text-[#D85D12] font-semibold"
+                  : "text-[#76675B] hover:bg-[#F3E9DC]/50"
               }`}
             >
               {c.title}
@@ -232,48 +244,53 @@ export default function GeniePage() {
         </div>
       </aside>
 
-      <section className="flex flex-1 flex-col bg-[#F8F6F0]">
-        <div className="flex items-center justify-between border-b border-[#E5E0D5] bg-white px-5 py-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#D99A38]" />
-            <h1 className="font-serif-display text-lg text-[#17452F]">
+      <section className="flex min-w-0 flex-1 flex-col bg-[#FFFCF7]">
+        <div className="flex items-center justify-between border-b border-[#F3E9DC] bg-white px-5 py-3.5">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="h-4 w-4 text-[#F47721]" />
+            <h1 className="font-display text-base font-bold text-[#29231F]">
               Genie Concierge
             </h1>
             {activeConv && (
-              <span className="rounded-full bg-[#F8F6F0] px-2.5 py-0.5 text-[11px] font-medium text-[#292D29]/75 border border-[#E5E0D5]">
+              <span className="rounded-full border border-[#F3E9DC] bg-[#FFFCF7] px-2.5 py-0.5 text-[11px] font-semibold text-[#76675B]">
                 {activeConv.confirmation_state}
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={openCart}
-              className="rounded-md border border-[#E5E0D5] px-3 py-1 text-xs font-medium text-[#17452F] hover:bg-[#F8F6F0]"
-            >
-              View Cart
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleNewConversation()}
-              className="rounded-md border border-[#E5E0D5] px-2.5 py-1 text-xs font-medium md:hidden"
-            >
-              New
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => void handleNewConversation()}
+            className="rounded-xl border border-[#F3E9DC] px-3 py-1 text-xs font-semibold text-[#29231F] md:hidden"
+          >
+            New Chat
+          </button>
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
           <div className="mx-auto max-w-3xl space-y-4">
             {(!activeConv || activeConv.messages.length === 0) && !isStreaming && (
-              <div className="rounded-xl border border-[#E5E0D5] bg-white p-6 text-center">
-                <p className="font-serif-display text-xl text-[#17452F]">
-                  How can Genie help with your meal?
-                </p>
-                <p className="mt-1 text-xs text-[#292D29]/70">
-                  Profile: {user.profile?.dietary_preference || "any diet"} ·{" "}
-                  {user.profile?.city || selectedCity}
-                </p>
+              <div className="rounded-2xl border border-[#F3E9DC] bg-white p-6 text-center space-y-4">
+                <div>
+                  <p className="font-display text-xl font-bold text-[#29231F]">
+                    Namaste! I&apos;m Genie. Tell me what you&apos;re craving today.
+                  </p>
+                  <p className="mt-1 text-xs text-[#76675B]">
+                    Profile: {user.profile?.dietary_preference || "any diet"} ·{" "}
+                    {user.profile?.city || selectedCity}
+                  </p>
+                </div>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {QUICK_PROMPTS.map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => void sendMessage(q)}
+                      className="rounded-xl border border-[#F3E9DC] bg-[#FFFCF7] px-3 py-1.5 text-xs font-medium text-[#29231F] hover:border-[#F47721] hover:text-[#D85D12]"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -285,10 +302,10 @@ export default function GeniePage() {
                 }`}
               >
                 <div
-                  className={`max-w-[85%] rounded-xl px-4 py-3 text-sm leading-relaxed ${
+                  className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                     m.role === "user"
-                      ? "bg-[#246B45] text-white"
-                      : "border border-[#E5E0D5] bg-white text-[#292D29]"
+                      ? "bg-[#F47721] text-white shadow-sm"
+                      : "border border-[#F3E9DC] bg-white text-[#29231F]"
                   }`}
                 >
                   <p className="whitespace-pre-wrap">{m.content}</p>
@@ -297,18 +314,18 @@ export default function GeniePage() {
             ))}
 
             {toolTrace.length > 0 && (
-              <div className="space-y-1.5 rounded-lg border border-[#E5E0D5] bg-white/80 p-3 text-xs">
+              <div className="space-y-1.5 rounded-2xl border border-[#F3E9DC] bg-white p-3.5 text-xs">
                 {toolTrace.map((t, idx) => (
-                  <div key={idx} className="flex items-center gap-2 text-[#292D29]/80">
+                  <div key={idx} className="flex items-center gap-2 text-[#29231F]">
                     {t.status === "running" ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#246B45]" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F47721]" />
                     ) : t.status === "completed" ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#246B45]" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#287A50]" />
                     ) : (
-                      <XCircle className="h-3.5 w-3.5 text-red-600" />
+                      <XCircle className="h-3.5 w-3.5 text-[#C43D32]" />
                     )}
-                    <Wrench className="h-3 w-3 text-[#292D29]/45" />
-                    <span>{t.label}</span>
+                    <Wrench className="h-3 w-3 text-[#76675B]" />
+                    <span className="font-medium">{t.label}</span>
                   </div>
                 ))}
               </div>
@@ -316,15 +333,25 @@ export default function GeniePage() {
 
             {isStreaming && streamingText && (
               <div className="flex justify-start">
-                <div className="max-w-[85%] rounded-xl border border-[#E5E0D5] bg-white px-4 py-3 text-sm text-[#292D29]">
+                <div className="max-w-[85%] rounded-2xl border border-[#F3E9DC] bg-white px-4 py-3 text-sm text-[#29231F]">
                   <p className="whitespace-pre-wrap">{streamingText}</p>
                 </div>
               </div>
             )}
 
             {errorMsg && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
-                {errorMsg}
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#C43D32]/25 bg-[#C43D32]/5 px-4 py-3 text-xs text-[#C43D32]">
+                <span>{errorMsg}</span>
+                {lastFailedPrompt && (
+                  <button
+                    type="button"
+                    onClick={() => void sendMessage(lastFailedPrompt)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#C43D32] px-3 py-1.5 font-semibold text-white"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    Retry
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -335,7 +362,7 @@ export default function GeniePage() {
             e.preventDefault();
             void sendMessage(input);
           }}
-          className="border-t border-[#E5E0D5] bg-white p-4"
+          className="border-t border-[#F3E9DC] bg-white p-4"
         >
           <div className="mx-auto flex max-w-3xl items-center gap-2">
             <label htmlFor="genie-chat-input" className="sr-only">
@@ -347,12 +374,12 @@ export default function GeniePage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask Genie for restaurants, dishes, or confirm your order..."
-              className="flex-1 rounded-lg border border-[#E5E0D5] bg-[#F8F6F0] px-4 py-2.5 text-sm focus:border-[#246B45] focus:outline-none"
+              className="flex-1 rounded-xl border border-[#F3E9DC] bg-[#FFFCF7] px-4 py-2.5 text-sm focus:border-[#F47721] focus:outline-none"
             />
             <button
               type="submit"
               disabled={isStreaming || !input.trim()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#246B45] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#17452F] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#F47721] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#D85D12] disabled:opacity-50"
             >
               {isStreaming ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
