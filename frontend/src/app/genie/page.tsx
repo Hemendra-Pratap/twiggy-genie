@@ -214,7 +214,12 @@ export default function GeniePage() {
             <button
               key={c.id}
               type="button"
-              onClick={() => setActiveId(c.id)}
+              onClick={() => {
+                setActiveId(c.id);
+                setErrorMsg(null);
+                setStreamingText("");
+                setToolTrace([]);
+              }}
               className={`w-full truncate rounded-md px-3 py-2 text-left text-xs font-medium transition-colors ${
                 c.id === effectiveActiveId
                   ? "bg-[#246B45]/10 text-[#17452F]"

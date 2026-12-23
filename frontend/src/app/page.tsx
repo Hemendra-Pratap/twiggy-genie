@@ -54,7 +54,7 @@ export default function HomePage() {
         >
           <div className="inline-flex items-center gap-2 rounded-full border border-[#E5E0D5] bg-white px-3.5 py-1.5 text-xs font-medium text-[#17452F]">
             <Sparkles className="h-3.5 w-3.5 text-[#D99A38]" />
-            Editorial AI Food Concierge · 6 Cities · 120 Kitchens
+            Editorial AI Food Concierge · Sample Dataset · 6 Cities · 120 Demo Kitchens
           </div>
 
           <h1 className="font-serif-display text-4xl leading-tight tracking-tight text-[#17452F] sm:text-5xl lg:text-6xl">
@@ -62,9 +62,9 @@ export default function HomePage() {
           </h1>
 
           <p className="max-w-xl text-base leading-relaxed text-[#292D29]/80 sm:text-lg">
-            Tell Genie what you&apos;re craving. Discover food that fits your taste,
-            dietary profile, and budget—with verified allergen guardrails and
-            transparent delivery ETAs.
+            Tell Genie what you&apos;re craving. Explore our synthetic demo dataset of
+            120 kitchens and 3,000 dishes—with server-enforced dietary guardrails and
+            simulated availability &amp; delivery ETAs.
           </p>
 
           <form
@@ -132,16 +132,16 @@ export default function HomePage() {
             <div className="aspect-[4/3] overflow-hidden rounded-xl bg-[#17452F] p-6 text-white flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium">
-                  MCP-Verified Commerce
+                  MCP Demo Commerce
                 </span>
                 <Utensils className="h-5 w-5 text-[#D99A38]" />
               </div>
               <div>
                 <p className="font-serif-display text-2xl leading-snug">
-                  Curated menus across Bengaluru, Mumbai, Delhi, Hyderabad, Chennai &amp; Pune.
+                  Sample menus across Bengaluru, Mumbai, Delhi, Hyderabad, Chennai &amp; Pune.
                 </p>
                 <p className="mt-2 text-xs text-white/75">
-                  3,000 dishes · Real-time dietary &amp; allergen checks
+                  3,000 sample dishes · Simulated availability, ratings &amp; ETAs
                 </p>
               </div>
             </div>

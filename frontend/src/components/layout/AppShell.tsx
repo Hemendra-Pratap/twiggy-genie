@@ -17,6 +17,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { QUERY_KEYS, useCart, useCurrentUser } from "@/hooks/use-commerce";
 import { authService } from "@/services/auth";
 import { useUIStore } from "@/stores/ui-store";
+import { CartContent } from "@/components/cart/CartContent";
 import { CartDrawer } from "@/components/cart/CartDrawer";
 
 const NAV_ITEMS = [
@@ -37,6 +38,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const city = user?.profile?.city || selectedCity;
   const cartCount = cart?.total_items ?? 0;
+  const showPersistentCart =
+    pathname.startsWith("/discover") || pathname.startsWith("/genie");
 
   async function handleDemoLogin() {
     await authService.startDemoSession(city);
@@ -224,7 +227,30 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       </header>
 
-      <main className="flex-1">{children}</main>
+      <div className="flex flex-1">
+        <main className="min-w-0 flex-1">{children}</main>
+        {showPersistentCart && (
+          <aside
+            aria-label="Persistent cart sidebar"
+            className="hidden w-[360px] shrink-0 flex-col border-l border-[#E5E0D5] bg-white lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh-4rem)]"
+          >
+            <div className="flex items-center gap-2 border-b border-[#E5E0D5] px-5 py-3.5">
+              <ShoppingBag className="h-4 w-4 text-[#246B45]" />
+              <h2 className="font-serif-display text-lg text-[#17452F]">
+                Your Cart
+              </h2>
+              {cartCount > 0 && (
+                <span className="tabular-nums rounded-full bg-[#246B45]/10 px-2 py-0.5 text-xs font-semibold text-[#17452F]">
+                  {cartCount}
+                </span>
+              )}
+            </div>
+            <div className="min-h-0 flex-1">
+              <CartContent />
+            </div>
+          </aside>
+        )}
+      </div>
       <CartDrawer />
     </div>
   );

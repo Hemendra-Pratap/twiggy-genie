@@ -56,10 +56,11 @@ export default function DiscoverPage() {
       <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="font-serif-display text-3xl text-[#17452F] sm:text-4xl">
-            Discover Kitchens
+            Discover Sample Kitchens
           </h1>
           <p className="mt-1 text-sm text-[#292D29]/75">
-            Explore verified restaurants with live availability and deterministic delivery ETAs.
+            Demo dataset of 120 sample restaurants across 6 cities. Availability,
+            ratings, and delivery ETAs are simulated.
           </p>
         </div>
         {data && (
