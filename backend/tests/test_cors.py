@@ -10,7 +10,15 @@ from app.main import app
 client = TestClient(app)
 
 
-@pytest.mark.parametrize("origin", ["http://localhost:3000", "http://127.0.0.1:3000"])
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://[::1]:3000",
+        "http://192.168.137.1:3000",
+    ],
+)
 @pytest.mark.parametrize(
     "path,method",
     [
