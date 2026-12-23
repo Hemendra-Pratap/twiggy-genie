@@ -107,8 +107,8 @@ export default function DiscoverPage() {
         })}
       </div>
 
-      <div className="grid gap-3 rounded-2xl border border-[#F3E9DC] bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="relative lg:col-span-2">
+      <div className="grid gap-3 rounded-2xl border border-[#F3E9DC] bg-white p-4 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="relative sm:col-span-2 xl:col-span-2">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#76675B]" />
           <input
             type="text"
@@ -170,7 +170,7 @@ export default function DiscoverPage() {
           <option value="4.5">4.5+ ★</option>
         </select>
 
-        <div className="flex flex-wrap items-center gap-5 sm:col-span-2 lg:col-span-5 pt-1 text-xs font-semibold text-[#29231F]">
+        <div className="flex flex-wrap items-center gap-5 sm:col-span-2 xl:col-span-5 pt-1 text-xs font-semibold text-[#29231F]">
           <label className="flex cursor-pointer items-center gap-2">
             <input
               type="checkbox"

@@ -60,6 +60,7 @@ export default function GeniePage() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
 
   const effectiveActiveId = activeId ?? conversations?.[0]?.id ?? null;
 
@@ -68,6 +69,10 @@ export default function GeniePage() {
     queryFn: () => agentService.getConversation(effectiveActiveId!),
     enabled: Boolean(user && effectiveActiveId),
   });
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [activeConv?.messages.length, streamingText, toolTrace.length, errorMsg]);
 
   useEffect(() => {
     if (user && pendingPrompt && !isStreaming) {
@@ -354,6 +359,7 @@ export default function GeniePage() {
                 )}
               </div>
             )}
+            <div ref={bottomRef} />
           </div>
         </div>
 

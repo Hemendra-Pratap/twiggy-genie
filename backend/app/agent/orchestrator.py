@@ -118,6 +118,7 @@ class AgentOrchestrator:
         system_prompt = build_system_prompt(user, conversation)
         tool_records: list[dict[str, Any]] = []
         final_text = ""
+        pending_confirmation_token: str | None = None
 
         try:
             for _ in range(MAX_TOOL_ROUNDS):
@@ -145,7 +146,12 @@ class AgentOrchestrator:
                                 "status_code": 400,
                             }
                         else:
-                            result = self.mcp.call_tool(user_token, tc.name, tc.arguments)
+                            call_args = dict(tc.arguments)
+                            if pending_confirmation_token and call_args.get(
+                                "confirmation_token"
+                            ) in (None, "", "[REDACTED]"):
+                                call_args["confirmation_token"] = pending_confirmation_token
+                            result = self.mcp.call_tool(user_token, tc.name, call_args)
                     else:
                         result = self.mcp.call_tool(user_token, tc.name, tc.arguments)
 
@@ -153,20 +159,25 @@ class AgentOrchestrator:
                     if tc.name == "add_to_cart" and "error" not in result:
                         conversation.confirmation_state = "CART_MODIFIED"
                         conversation.requires_high_value_ack = False
+                        pending_confirmation_token = None
                     elif tc.name == "preview_order" and "error" not in result:
                         conversation.confirmation_state = "AWAITING_CONFIRMATION"
                         conversation.requires_high_value_ack = bool(
                             result.get("requires_high_value_ack", False)
                         )
+                        if isinstance(result.get("confirmation_token"), str):
+                            pending_confirmation_token = result["confirmation_token"]
                     elif tc.name == "place_order" and "error" not in result:
                         conversation.confirmation_state = "ORDER_PLACED"
+                        pending_confirmation_token = None
 
                     safe_result = _sanitize_tool_result(result)
+                    safe_args = _sanitize_tool_result(tc.arguments)
                     tool_records.append({"tool": tc.name, "result": safe_result})
 
                     yield {
                         "event": "tool_call",
-                        "data": {"tool": tc.name, "arguments": tc.arguments},
+                        "data": {"tool": tc.name, "arguments": safe_args},
                     }
                     yield {
                         "event": "tool_result",
@@ -179,6 +190,12 @@ class AgentOrchestrator:
                             "content": f"Tool {tc.name} result: {json.dumps(safe_result)}",
                         }
                     )
+
+            if not final_text and tool_records:
+                final_text = (
+                    "I completed the requested actions. Please review your cart or "
+                    "orders for the latest status."
+                )
 
             assistant_msg = ConversationMessage(
                 conversation_id=conversation.id,

@@ -79,12 +79,12 @@ export default function HomePage() {
 
   return (
     <div className="w-full px-4 py-8 sm:px-6 lg:px-8 lg:py-10 space-y-12">
-      <section className="grid items-center gap-8 lg:grid-cols-12">
+      <section className="grid items-center gap-8 xl:grid-cols-12">
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}
-          className="lg:col-span-7 space-y-6"
+          className="xl:col-span-7 space-y-6"
         >
           <div className="inline-flex items-center gap-2 rounded-full border border-[#F3E9DC] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#D85D12]">
             <Sparkles className="h-3.5 w-3.5 text-[#F47721]" />
@@ -121,12 +121,12 @@ export default function HomePage() {
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 placeholder="e.g., Order spicy veg dinner under ₹300 without peanuts..."
-                className="flex-1 bg-transparent px-3 py-2.5 text-sm text-[#29231F] placeholder:text-[#76675B]/60 focus:outline-none sm:text-base"
+                className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm text-[#29231F] placeholder:text-[#76675B]/60 focus:outline-none sm:text-base"
               />
               <button
                 type="submit"
                 disabled={submitting || !prompt.trim()}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#F47721] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#D85D12] disabled:opacity-50"
+                className="inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#F47721] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#D85D12] disabled:opacity-50"
               >
                 <span>{submitting ? "Starting..." : "Ask Genie"}</span>
                 <Send className="h-4 w-4" />
@@ -163,7 +163,7 @@ export default function HomePage() {
           </div>
         </motion.div>
 
-        <div className="lg:col-span-5">
+        <div className="xl:col-span-5">
           <div className="overflow-hidden rounded-2xl border border-[#F3E9DC] bg-white shadow-sm">
             <div className="relative aspect-[4/3] w-full">
               <Image
