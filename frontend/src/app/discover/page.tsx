@@ -26,7 +26,10 @@ export default function DiscoverPage() {
   const searchParams = useSearchParams();
   const { selectedCity } = useUIStore();
 
-  const [city, setCity] = useState(selectedCity);
+  const [cityOverride, setCityOverride] = useState<{
+    base: string;
+    value: string;
+  } | null>(null);
   const [cuisine, setCuisine] = useState(searchParams.get("cuisine") || "");
   const [q, setQ] = useState("");
   const [vegAvailable, setVegAvailable] = useState(false);
@@ -34,6 +37,11 @@ export default function DiscoverPage() {
   const [priceBand, setPriceBand] = useState<string>("");
   const [minRating, setMinRating] = useState<string>("");
   const [page, setPage] = useState(1);
+
+  const city =
+    cityOverride && cityOverride.base === selectedCity
+      ? cityOverride.value
+      : selectedCity;
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: [
@@ -127,7 +135,7 @@ export default function DiscoverPage() {
           aria-label="Filter by city"
           value={city}
           onChange={(e) => {
-            setCity(e.target.value);
+            setCityOverride({ base: selectedCity, value: e.target.value });
             setPage(1);
           }}
           className="rounded-xl border border-[#F3E9DC] bg-[#FFFCF7] px-3 py-2 text-sm focus:border-[#F47721] focus:outline-none"

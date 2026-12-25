@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
 import time
 from collections.abc import Iterator
 from typing import Any
@@ -18,6 +19,9 @@ from app.models.user import User
 
 MAX_HISTORY_MESSAGES = 10
 MAX_TOOL_ROUNDS = 6
+_CONFIRMATION_CACHE_TTL_SECONDS = 600
+_PENDING_CONFIRMATION_LOCK = threading.Lock()
+_PENDING_CONFIRMATIONS: dict[tuple[str, str], tuple[str, float]] = {}
 
 logger = logging.getLogger("twiggy.agent")
 
@@ -301,7 +305,14 @@ class AgentOrchestrator:
         tool_records: list[dict[str, Any]] = []
         tool_cache: dict[tuple[str, str], dict[str, Any]] = {}
         final_text = ""
-        pending_confirmation_token: str | None = None
+        conf_key = (str(user.id), str(conversation.id))
+        with _PENDING_CONFIRMATION_LOCK:
+            cached_conf = _PENDING_CONFIRMATIONS.get(conf_key)
+            if cached_conf and cached_conf[1] > time.monotonic():
+                pending_confirmation_token: str | None = cached_conf[0]
+            else:
+                _PENDING_CONFIRMATIONS.pop(conf_key, None)
+                pending_confirmation_token = None
 
         llm_requests = 0
         tool_rounds = 0
@@ -388,6 +399,8 @@ class AgentOrchestrator:
                         conversation.confirmation_state = "CART_MODIFIED"
                         conversation.requires_high_value_ack = False
                         pending_confirmation_token = None
+                        with _PENDING_CONFIRMATION_LOCK:
+                            _PENDING_CONFIRMATIONS.pop(conf_key, None)
                         tool_cache.pop(("view_cart", "{}"), None)
                     elif tc.name == "preview_order" and "error" not in result:
                         conversation.confirmation_state = "AWAITING_CONFIRMATION"
@@ -396,9 +409,16 @@ class AgentOrchestrator:
                         )
                         if isinstance(result.get("confirmation_token"), str):
                             pending_confirmation_token = result["confirmation_token"]
+                            with _PENDING_CONFIRMATION_LOCK:
+                                _PENDING_CONFIRMATIONS[conf_key] = (
+                                    pending_confirmation_token,
+                                    time.monotonic() + _CONFIRMATION_CACHE_TTL_SECONDS,
+                                )
                     elif tc.name == "place_order" and "error" not in result:
                         conversation.confirmation_state = "ORDER_PLACED"
                         pending_confirmation_token = None
+                        with _PENDING_CONFIRMATION_LOCK:
+                            _PENDING_CONFIRMATIONS.pop(conf_key, None)
 
                     safe_result = _sanitize_tool_result(result)
                     safe_args = _sanitize_tool_result(tc.arguments)

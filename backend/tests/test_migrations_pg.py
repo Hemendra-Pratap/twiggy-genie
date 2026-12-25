@@ -61,4 +61,4 @@ def test_postgresql_tables_constraints_and_health_endpoints() -> None:
         assert client.get("/health/live").status_code == 200
         ready = client.get("/health/ready")
         assert ready.status_code == 200
-        assert ready.json()["database"] == "connected"
+        assert ready.json() == {"status": "ok", "backend": "live", "database": "live"}

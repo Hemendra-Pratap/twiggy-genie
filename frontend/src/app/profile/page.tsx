@@ -5,15 +5,28 @@ import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { QUERY_KEYS, useCurrentUser } from "@/hooks/use-commerce";
 import { authService } from "@/services/auth";
+import { useUIStore } from "@/stores/ui-store";
 import type { DietType } from "@/types/api";
+
+const ALLERGEN_OPTIONS = [
+  "dairy",
+  "gluten",
+  "peanut",
+  "soy",
+  "tree_nut",
+  "egg",
+  "shellfish",
+];
 
 export default function ProfilePage() {
   const qc = useQueryClient();
   const { data: user, isLoading } = useCurrentUser();
+  const { setSelectedCity } = useUIStore();
   const [fullName, setFullName] = useState<string | null>(null);
   const [address, setAddress] = useState<string | null>(null);
   const [city, setCity] = useState<string | null>(null);
   const [diet, setDiet] = useState<DietType | null>(null);
+  const [allergens, setAllergens] = useState<string[] | null>(null);
   const [budget, setBudget] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
@@ -39,7 +52,16 @@ export default function ProfilePage() {
 
   const effectiveCity = city ?? user.profile?.city ?? "Bengaluru";
   const effectiveDiet = diet ?? user.profile?.dietary_preference ?? "veg";
+  const effectiveAllergens = allergens ?? user.profile?.allergens ?? [];
   const effectiveBudget = budget ?? String(user.profile?.default_budget ?? 500);
+
+  function toggleAllergen(al: string) {
+    setAllergens(
+      effectiveAllergens.includes(al)
+        ? effectiveAllergens.filter((a) => a !== al)
+        : [...effectiveAllergens, al]
+    );
+  }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -49,8 +71,10 @@ export default function ProfilePage() {
       address: address ?? user?.profile?.address ?? null,
       city: effectiveCity,
       dietary_preference: effectiveDiet,
+      allergens: effectiveAllergens,
       default_budget: Number(effectiveBudget) || 500,
     });
+    setSelectedCity(effectiveCity);
     await qc.invalidateQueries({ queryKey: QUERY_KEYS.me });
     setSavedMsg("Profile updated.");
   }
@@ -140,6 +164,29 @@ export default function ProfilePage() {
               onChange={(e) => setBudget(e.target.value)}
               className="mt-1 w-full rounded-xl border border-[#F3E9DC] bg-[#FFFCF7] px-3 py-2 text-sm"
             />
+          </div>
+        </div>
+
+        <div>
+          <span className="block text-xs font-semibold">Excluded Allergens</span>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {ALLERGEN_OPTIONS.map((al) => {
+              const active = effectiveAllergens.includes(al);
+              return (
+                <button
+                  key={al}
+                  type="button"
+                  onClick={() => toggleAllergen(al)}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium capitalize transition-colors ${
+                    active
+                      ? "border-[#F47721] bg-[#F47721] text-white"
+                      : "border-[#F3E9DC] bg-[#FFFCF7] text-[#29231F] hover:border-[#F47721]"
+                  }`}
+                >
+                  {al.replace("_", " ")}
+                </button>
+              );
+            })}
           </div>
         </div>
 

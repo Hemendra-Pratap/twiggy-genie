@@ -23,7 +23,8 @@ export function RestaurantImage({
   sizes = "(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw",
 }: RestaurantImageProps) {
   const initialSrc = getRestaurantImage(restaurantId, cuisine);
-  const [failed, setFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const failed = failedSrc === initialSrc;
 
   return (
     <Image
@@ -33,7 +34,7 @@ export function RestaurantImage({
       sizes={sizes}
       className={className}
       onError={() => {
-        if (!failed) setFailed(true);
+        if (!failed) setFailedSrc(initialSrc);
       }}
     />
   );

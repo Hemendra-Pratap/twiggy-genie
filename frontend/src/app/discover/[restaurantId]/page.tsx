@@ -22,15 +22,24 @@ export default function RestaurantDetailPage() {
   const [jainFriendly, setJainFriendly] = useState(false);
   const [maxPrice, setMaxPrice] = useState<string>("");
   const [maxSpice, setMaxSpice] = useState<string>("");
-  const [excludeAllergens, setExcludeAllergens] = useState<string[]>([]);
+  const [excludeAllergens, setExcludeAllergens] = useState<string[] | null>(null);
   const [cartFeedback, setCartFeedback] = useState<string | null>(null);
   const [addedDishId, setAddedDishId] = useState<string | null>(null);
+
+  const effectiveExcludeAllergens =
+    excludeAllergens ?? user?.profile?.allergens ?? [];
 
   const { data, isLoading, error } = useQuery({
     queryKey: [
       "menu",
       restaurantId,
-      { vegType, jainFriendly, maxPrice, maxSpice, excludeAllergens },
+      {
+        vegType,
+        jainFriendly,
+        maxPrice,
+        maxSpice,
+        excludeAllergens: effectiveExcludeAllergens,
+      },
     ],
     queryFn: () =>
       restaurantService.getMenu(restaurantId, {
@@ -38,14 +47,18 @@ export default function RestaurantDetailPage() {
         jain_friendly: jainFriendly ? true : undefined,
         max_price: maxPrice ? Number(maxPrice) : undefined,
         max_spice: maxSpice !== "" ? Number(maxSpice) : undefined,
-        exclude_allergens: excludeAllergens.length ? excludeAllergens : undefined,
+        exclude_allergens: effectiveExcludeAllergens.length
+          ? effectiveExcludeAllergens
+          : undefined,
         page_size: 50,
       }),
   });
 
   function toggleAllergen(allergen: string) {
-    setExcludeAllergens((prev) =>
-      prev.includes(allergen) ? prev.filter((a) => a !== allergen) : [...prev, allergen]
+    setExcludeAllergens(
+      effectiveExcludeAllergens.includes(allergen)
+        ? effectiveExcludeAllergens.filter((a) => a !== allergen)
+        : [...effectiveExcludeAllergens, allergen]
     );
   }
 
@@ -208,7 +221,7 @@ export default function RestaurantDetailPage() {
                 type="button"
                 onClick={() => toggleAllergen(al)}
                 className={`rounded-full border px-3 py-0.5 capitalize font-medium transition-colors ${
-                  excludeAllergens.includes(al)
+                  effectiveExcludeAllergens.includes(al)
                     ? "border-[#F47721] bg-[#F47721] text-white"
                     : "border-[#F3E9DC] bg-[#FFFCF7] text-[#29231F] hover:border-[#F47721]"
                 }`}

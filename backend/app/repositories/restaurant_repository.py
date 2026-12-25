@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models.dish import Dish
 from app.models.restaurant import Restaurant
+from app.services.guardrails import _normalize_allergen
 
 
 class RestaurantRepository:
@@ -102,12 +103,18 @@ class RestaurantRepository:
         )
 
         if exclude_allergens:
-            excluded = {a.strip().lower() for a in exclude_allergens if a.strip()}
-            all_matching = [
-                d
-                for d in all_matching
-                if not any(a.lower() in excluded for a in (d.allergens or []))
-            ]
+            excluded = {
+                _normalize_allergen(a) for a in exclude_allergens if a.strip()
+            }
+            if excluded:
+                all_matching = [
+                    d
+                    for d in all_matching
+                    if d.allergens is not None
+                    and not any(
+                        _normalize_allergen(a) in excluded for a in d.allergens
+                    )
+                ]
 
         total = len(all_matching)
         offset = (page - 1) * page_size

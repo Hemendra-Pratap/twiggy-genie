@@ -32,8 +32,11 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
-def check_database_connection() -> bool:
-    """Verify database connectivity with a lightweight SELECT 1."""
+def check_database_connection(timeout_seconds: float = 3.0) -> bool:
+    """Verify database connectivity with a lightweight SELECT 1 and bounded timeout."""
+    timeout_ms = max(100, int(timeout_seconds * 1000))
     with engine.connect() as conn:
+        if conn.dialect.name == "postgresql":
+            conn.execute(text(f"SET LOCAL statement_timeout = {timeout_ms}"))
         conn.execute(text("SELECT 1"))
     return True

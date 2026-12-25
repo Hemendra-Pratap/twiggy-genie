@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Compass,
   Flame,
@@ -21,6 +21,9 @@ import { authService } from "@/services/auth";
 import { useUIStore } from "@/stores/ui-store";
 import { CartContent } from "@/components/cart/CartContent";
 import { CartDrawer } from "@/components/cart/CartDrawer";
+import { ServiceStatusIndicators } from "@/components/layout/ServiceStatusIndicators";
+import { ServiceWakeupModal } from "@/components/layout/ServiceWakeupModal";
+import { useServiceHealth } from "@/hooks/use-service-health";
 
 const NAV_ITEMS = [
   { href: "/discover", label: "Discover", icon: Compass },
@@ -33,13 +36,42 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const qc = useQueryClient();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [cityUpdating, setCityUpdating] = useState(false);
+  const [cityError, setCityError] = useState<string | null>(null);
 
   const { data: user } = useCurrentUser();
   const { data: cart } = useCart(Boolean(user));
   const { openCart, selectedCity, setSelectedCity, setPendingPrompt } = useUIStore();
+  const serviceHealth = useServiceHealth();
 
-  const city = user?.profile?.city || selectedCity;
+  useEffect(() => {
+    if (user?.profile?.city) {
+      setSelectedCity(user.profile.city);
+    }
+  }, [user?.profile?.city, setSelectedCity]);
+
+  const city = selectedCity;
   const cartCount = cart?.total_items ?? 0;
+
+  async function handleCityChange(nextCity: string) {
+    if (nextCity === selectedCity || cityUpdating) return;
+    const prevCity = selectedCity;
+    setCityError(null);
+    setSelectedCity(nextCity);
+    if (!user) return;
+    setCityUpdating(true);
+    try {
+      await authService.updateProfile({ city: nextCity });
+      await qc.invalidateQueries({ queryKey: QUERY_KEYS.me });
+    } catch (err) {
+      setSelectedCity(prevCity);
+      setCityError(
+        err instanceof Error ? err.message : "Could not update city preference."
+      );
+    } finally {
+      setCityUpdating(false);
+    }
+  }
 
   async function handleDemoLogin() {
     await authService.startDemoSession(city);
@@ -95,7 +127,22 @@ export function AppShell({ children }: { children: ReactNode }) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <ServiceStatusIndicators
+              backendStatus={serviceHealth.backendStatus}
+              databaseStatus={serviceHealth.databaseStatus}
+              lastCheckedAt={serviceHealth.lastCheckedAt}
+              onStatusClick={() => {
+                if (
+                  serviceHealth.backendStatus !== "live" ||
+                  serviceHealth.databaseStatus !== "live"
+                ) {
+                  serviceHealth.openWakeup();
+                } else {
+                  void serviceHealth.checkNow();
+                }
+              }}
+            />
             <div className="hidden items-center gap-1.5 rounded-xl border border-[#F3E9DC] bg-[#FFFCF7] px-3 py-1.5 text-xs font-medium text-[#29231F] sm:flex">
               <MapPin className="h-3.5 w-3.5 text-[#F47721]" />
               <label htmlFor="city-select" className="sr-only">
@@ -104,8 +151,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               <select
                 id="city-select"
                 value={city}
-                onChange={(e) => setSelectedCity(e.target.value)}
-                className="bg-transparent focus:outline-none"
+                disabled={cityUpdating}
+                onChange={(e) => void handleCityChange(e.target.value)}
+                title={cityError || undefined}
+                className="bg-transparent focus:outline-none disabled:opacity-60"
               >
                 {["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"].map(
                   (c) => (
@@ -254,6 +303,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
       </div>
       <CartDrawer />
+      <ServiceWakeupModal
+        open={serviceHealth.wakeupOpen}
+        backendStatus={serviceHealth.backendStatus}
+        databaseStatus={serviceHealth.databaseStatus}
+        secondsLeft={serviceHealth.secondsLeft}
+        recoveryPhase={serviceHealth.recoveryPhase}
+        onRetry={() => void serviceHealth.checkNow({ restartCountdown: true })}
+        onDismiss={serviceHealth.dismissWakeup}
+      />
     </div>
   );
 }

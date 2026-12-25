@@ -80,5 +80,11 @@ def demo_session(
 def logout(response: Response) -> dict[str, str]:
     """Clear the HttpOnly authentication cookie."""
     settings = get_settings()
-    response.delete_cookie(key=settings.auth_cookie_name, path="/")
+    response.delete_cookie(
+        key=settings.auth_cookie_name,
+        path="/",
+        httponly=True,
+        secure=settings.auth_cookie_secure,
+        samesite=settings.auth_cookie_samesite,
+    )
     return {"status": "logged_out"}

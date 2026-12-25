@@ -199,7 +199,7 @@ Creates an isolated evaluation user + profile and returns `{"token": "..."}` usa
 pytest -v
 ```
 
-- **Verified:** **92 passed, 0 failed** across unit, security, CORS, MCP Streamable HTTP, agent state machine, quota/fallback, dietary (`everything`), and live PostgreSQL integration tests.
+- **Verified:** **97 passed, 0 failed** across unit, security, CORS, MCP Streamable HTTP, agent state machine, quota/fallback, dietary (`everything`), health/readiness, and live PostgreSQL integration tests.
 
 ### Frontend (`cd frontend`)
 
@@ -210,7 +210,7 @@ npx vitest run
 npm run build
 ```
 
-- **Verified:** TypeScript (`0` errors), ESLint (`0` errors, `0` warnings), Vitest (**6/6 test files, 9/9 tests passed**), and Next.js production build (**12/12 routes**).
+- **Verified:** TypeScript (`0` errors), ESLint (`0` errors, `0` warnings), Vitest (**7/7 test files, 14/14 tests passed**), and Next.js production build (**12/12 routes**).
 
 ---
 
@@ -239,9 +239,23 @@ npm run build
 
 ## Deployment Notes
 
-- Set `APP_ENV=production`, `AUTH_COOKIE_SECURE=true`, strong `JWT_SECRET_KEY`, and explicit HTTPS `CORS_ORIGINS` (never `*`).
+- Set `APP_ENV=production`, `AUTH_COOKIE_SECURE=true`, `AUTH_COOKIE_SAMESITE=none` (required for cross-origin Vercel frontend ↔ Render backend cookies), strong `JWT_SECRET_KEY`, and explicit HTTPS `CORS_ORIGINS` (never `*`).
 - Run `alembic upgrade head` before starting `uvicorn` workers; never rely on `Base.metadata.create_all()` in production.
 - Note that the built-in rate limiter is process-local in memory; for multi-worker deployments behind a load balancer, replace it with a Redis-backed limiter and set `TRUST_PROXY_HEADERS=true`.
+
+### External Uptime Monitoring (Render)
+
+1. Deploy the backend to Render and copy your public service URL (e.g., `https://<your-render-service>.onrender.com`).
+2. In an external monitor (such as UptimeRobot), create an **HTTP(S)** monitor targeting:
+   - **URL:** `https://<your-render-service>.onrender.com/health/ready`
+   - **Interval:** `10–12 minutes` (if supported by your plan)
+   - **Expected status:** `200 OK` (`{"status":"ok","backend":"live","database":"live"}`)
+3. Configure email/alert notifications on `503` or connection timeout.
+4. Do **not** embed monitoring API keys in frontend code or add an internal self-ping loop inside FastAPI.
+
+**Render Free-Tier Limitations:**
+- Free Web Services spin down after ~15 minutes without inbound traffic; an external ping can reduce idle spin-downs while active, but consumes free instance hours.
+- Render's Free PostgreSQL does not require an HTTP keep-alive ping and **expires 30 days after creation**; external uptime monitoring cannot prevent database expiration, maintenance, suspension, or platform restarts.
 
 ---
 

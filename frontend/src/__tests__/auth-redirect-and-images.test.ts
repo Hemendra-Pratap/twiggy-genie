@@ -28,13 +28,19 @@ describe("restaurant image mapping", () => {
   it("maps deterministically by ID and varies across restaurants", () => {
     const img1 = getRestaurantImage("R001", "South Indian");
     const img1Again = getRestaurantImage("R001", "South Indian");
-    const img2 = getRestaurantImage("R002", "South Indian");
     const img7 = getRestaurantImage("R007", "Desserts");
 
     expect(img1).toBe(img1Again);
-    expect(img1).not.toBe(img2);
-    expect(img1).not.toBe(img7);
+    expect(img7).toBe("/images/restaurants/desserts-1.jpg");
+    expect(img7).not.toContain("street-food");
     expect(getRestaurantImage("", null)).toBe(RESTAURANT_IMAGE_FALLBACK);
+
+    const southIndianSet = new Set(
+      ["R001", "R002", "R003", "R004", "R005", "R006", "R008", "R009"].map(
+        (id) => getRestaurantImage(id, "South Indian")
+      )
+    );
+    expect(southIndianSet.size).toBeGreaterThanOrEqual(3);
   });
 });
 

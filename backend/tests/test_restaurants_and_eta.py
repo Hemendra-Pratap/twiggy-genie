@@ -132,3 +132,61 @@ def test_deterministic_eta_calculation() -> None:
     assert eta1.travel_minutes >= 5
     assert eta1.total_eta_minutes == eta1.prep_minutes + eta1.travel_minutes
     assert eta1.estimation_method == "haversine_coordinates"
+
+
+def test_multi_allergen_plural_and_missing_metadata_exclusion(
+    seeded_client: TestClient,
+) -> None:
+    # R015 contains shellfish dishes (e.g. D0353 Crab Masala)
+    unfiltered = seeded_client.get("/api/v1/restaurants/R015/menu?page_size=50").json()
+    assert any("shellfish" in d["allergens"] for d in unfiltered["items"])
+
+    # Exclude shellfish + dairy together and verify neither appears
+    filtered = seeded_client.get(
+        "/api/v1/restaurants/R015/menu?exclude_allergens=shellfish&exclude_allergens=dairy&page_size=50"
+    )
+    assert filtered.status_code == 200
+    for dish in filtered.json()["items"]:
+        lowered = [a.lower() for a in dish["allergens"]]
+        assert "shellfish" not in lowered
+        assert "dairy" not in lowered
+
+    # Plural 'peanuts' normalizes to 'peanut' on R001
+    no_peanuts = seeded_client.get(
+        "/api/v1/restaurants/R001/menu?exclude_allergens=peanuts&page_size=50"
+    )
+    assert no_peanuts.status_code == 200
+    for dish in no_peanuts.json()["items"]:
+        assert "peanut" not in [a.lower() for a in dish["allergens"]]
+
+    # Missing allergen metadata (None) must NOT be treated as safe when filtering
+    from app.models.dish import Dish
+
+    gen = app.dependency_overrides[get_db]()
+    db = next(gen)
+    try:
+        unknown_dish = Dish(
+            id="D_UNKNOWN_ALLERGEN",
+            restaurant_id="R001",
+            name="Mystery Dish",
+            price=199,
+            veg_type="veg",
+            jain_friendly=False,
+            spice_level=1,
+            allergens=None,
+            prep_minutes=15,
+            rating=4.0,
+        )
+        db.add(unknown_dish)
+        db.commit()
+    finally:
+        try:
+            next(gen)
+        except StopIteration:
+            pass
+
+    safe_only = seeded_client.get(
+        "/api/v1/restaurants/R001/menu?exclude_allergens=shellfish&page_size=100"
+    )
+    assert safe_only.status_code == 200
+    assert all(d["id"] != "D_UNKNOWN_ALLERGEN" for d in safe_only.json()["items"])

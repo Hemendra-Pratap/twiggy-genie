@@ -81,7 +81,7 @@ def hardened_client() -> TestClient:
 def test_liveness_and_request_id_and_error_envelopes(hardened_client: TestClient) -> None:
     live = hardened_client.get("/health/live")
     assert live.status_code == 200
-    assert live.json() == {"status": "alive"}
+    assert live.json() == {"status": "alive", "backend": "live"}
     assert "X-Request-ID" in live.headers
 
     # 422 validation envelope

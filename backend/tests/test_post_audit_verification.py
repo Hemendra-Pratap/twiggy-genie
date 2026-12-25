@@ -105,7 +105,11 @@ def test_request_id_propagation_and_health_liveness_vs_readiness(
     ):
         ready = client.get("/health/ready")
         assert ready.status_code == 503
-        assert ready.json()["database"] == "unavailable"
+        assert ready.json() == {
+            "status": "degraded",
+            "backend": "live",
+            "database": "down",
+        }
         assert "secret_pw_123" not in ready.text
         assert client.get("/health/live").status_code == 200
 
