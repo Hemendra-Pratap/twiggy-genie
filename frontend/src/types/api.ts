@@ -186,6 +186,7 @@ export type SSEEventType =
   | "tool_result"
   | "message_delta"
   | "message_complete"
+  | "order_status"
   | "error";
 
 export interface SSEEvent {

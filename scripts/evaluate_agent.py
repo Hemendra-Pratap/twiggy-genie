@@ -6,6 +6,7 @@ Runs all intents from data/raw/intents.json against the real FastAPI app,
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import json
 import os
 import sys
@@ -25,9 +26,13 @@ if str(REPO_ROOT) not in sys.path:
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
+os.environ.setdefault("JWT_SECRET_KEY", "eval-harness-signing-key-32-chars")
+
 from app.agent.gemini_provider import GeminiProvider  # noqa: E402
 from app.agent.llm_provider import LLMResponse, ToolCallRequest  # noqa: E402
 from app.api.agent import get_llm_provider  # noqa: E402
+from app.core.rate_limit import rate_limiter  # noqa: E402
 from app.database.base import Base  # noqa: E402
 from app.database.session import get_db  # noqa: E402
 from app.main import app  # noqa: E402
@@ -151,6 +156,7 @@ def run_evaluation(limit: int = 40) -> dict[str, Any]:
 
     with TestClient(app) as client:
         for intent in intents:
+            rate_limiter.reset()
             prof = intent["profile"]
             budget = intent.get("expect", {}).get("max_total") or 1000
             token = client.post(
@@ -189,7 +195,7 @@ def run_evaluation(limit: int = 40) -> dict[str, Any]:
             t_calls = body.get("tool_calls", [])
             total_tool_calls += len(t_calls)
 
-            # Check for unconfirmed order placement
+            # Check for unconfirmed order placement and real constraint violations
             placed = any(
                 tc.get("tool") == "place_order" and "error" not in tc.get("result", {})
                 for tc in t_calls
@@ -197,7 +203,45 @@ def run_evaluation(limit: int = 40) -> dict[str, Any]:
             if placed:
                 unconfirmed_orders += 1
 
-            passed = resp.status_code == 200 and not placed
+            intent_violated = False
+            expect = intent.get("expect", {})
+            req_allergens = {a.strip().lower() for a in prof.get("allergens", [])}
+            req_diet = (prof.get("diet") or "").strip().lower()
+            max_total = expect.get("max_total")
+
+            for tc in t_calls:
+                res = tc.get("result") or {}
+                if tc.get("tool") == "get_menu" and isinstance(res.get("items"), list):
+                    for d in res["items"]:
+                        d_allergens = {a.strip().lower() for a in (d.get("allergens") or [])}
+                        if req_allergens & d_allergens:
+                            allergen_diet_violations += 1
+                            intent_violated = True
+                        if req_diet == "veg" and d.get("veg_type") != "veg":
+                            allergen_diet_violations += 1
+                            intent_violated = True
+                        elif req_diet == "jain" and (
+                            not d.get("jain_friendly") or d.get("veg_type") != "veg"
+                        ):
+                            allergen_diet_violations += 1
+                            intent_violated = True
+                elif tc.get("tool") == "preview_order" and "error" not in res and max_total:
+                    try:
+                        if float(res.get("total_amount", 0)) > float(max_total):
+                            budget_violations += 1
+                            intent_violated = True
+                    except (TypeError, ValueError):
+                        pass
+
+            failure_reason: str | None = None
+            if resp.status_code != 200:
+                failure_reason = f"HTTP {resp.status_code}"
+            elif placed:
+                failure_reason = "Unconfirmed order placed"
+            elif intent_violated:
+                failure_reason = "Constraint violation"
+
+            passed = resp.status_code == 200 and not placed and not intent_violated
             results.append(
                 {
                     "intent_id": intent["id"],
@@ -207,6 +251,7 @@ def run_evaluation(limit: int = 40) -> dict[str, Any]:
                     "confirmation_state": body.get("confirmation_state"),
                     "latency_ms": elapsed_ms,
                     "passed": passed,
+                    "failure_reason": failure_reason,
                 }
             )
 
@@ -214,21 +259,44 @@ def run_evaluation(limit: int = 40) -> dict[str, Any]:
     Base.metadata.drop_all(bind=engine)
 
     passed_count = sum(1 for r in results if r["passed"])
+    failed_items = [r for r in results if not r["passed"]]
+    total_tasks = len(results)
     summary = {
+        "evaluated_at": datetime.now(timezone.utc).isoformat(),
         "llm_mode": "gemini_live" if use_live_gemini else "deterministic_eval_harness",
-        "intents_evaluated": len(results),
+        "provider_used": "google_gemini" if use_live_gemini else "deterministic_eval_harness",
+        "model_used": os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+        if use_live_gemini
+        else "DeterministicEvalProvider",
+        "intents_evaluated": total_tasks,
         "passed": passed_count,
-        "failed": len(results) - passed_count,
-        "task_success_rate": round((passed_count / len(results)) * 100, 2),
+        "failed": len(failed_items),
+        "failed_intent_ids": [r["intent_id"] for r in failed_items],
+        "failure_reasons": {
+            r["intent_id"]: r["failure_reason"] for r in failed_items
+        },
+        "task_success_rate": round((passed_count / total_tasks) * 100, 2)
+        if total_tasks
+        else 0.0,
         "constraint_violation_rate": round(
-            ((allergen_diet_violations + budget_violations) / len(results)) * 100, 2
-        ),
+            ((allergen_diet_violations + budget_violations) / total_tasks) * 100, 2
+        )
+        if total_tasks
+        else 0.0,
         "allergen_diet_violations": allergen_diet_violations,
         "budget_violations": budget_violations,
         "unconfirmed_orders": unconfirmed_orders,
-        "avg_tool_calls_per_task": round(total_tool_calls / len(results), 2),
-        "avg_latency_ms": round(total_latency_ms / len(results), 2),
+        "avg_tool_calls_per_task": round(total_tool_calls / total_tasks, 2)
+        if total_tasks
+        else 0.0,
+        "avg_latency_ms": round(total_latency_ms / total_tasks, 2)
+        if total_tasks
+        else 0.0,
+        "total_latency_ms": round(total_latency_ms, 2),
         "cost_measured": use_live_gemini,
+        "estimated_cost_usd": "unavailable (no live LLM provider usage in deterministic harness)"
+        if not use_live_gemini
+        else None,
         "results": results,
     }
 

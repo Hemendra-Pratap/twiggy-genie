@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/eval", tags=["eval"])
 @router.post(
     "/token",
     response_model=EvalTokenResponse,
-    dependencies=[Depends(rate_limit_dependency("eval_token", "rate_limit_auth_per_minute"))],
+    dependencies=[Depends(rate_limit_dependency("eval_token", "rate_limit_eval_per_minute"))],
 )
 def issue_eval_token(
     payload: EvalTokenRequest,

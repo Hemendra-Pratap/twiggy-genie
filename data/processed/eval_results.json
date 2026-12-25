@@ -1,16 +1,23 @@
 {
+  "evaluated_at": "2026-12-25T21:17:39.641996+00:00",
   "llm_mode": "deterministic_eval_harness",
+  "provider_used": "deterministic_eval_harness",
+  "model_used": "DeterministicEvalProvider",
   "intents_evaluated": 40,
   "passed": 40,
   "failed": 0,
+  "failed_intent_ids": [],
+  "failure_reasons": {},
   "task_success_rate": 100.0,
   "constraint_violation_rate": 0.0,
   "allergen_diet_violations": 0,
   "budget_violations": 0,
   "unconfirmed_orders": 0,
   "avg_tool_calls_per_task": 2.5,
-  "avg_latency_ms": 193.29,
+  "avg_latency_ms": 72.01,
+  "total_latency_ms": 2880.31,
   "cost_measured": false,
+  "estimated_cost_usd": "unavailable (no live LLM provider usage in deterministic harness)",
   "results": [
     {
       "intent_id": 1,
@@ -18,8 +25,9 @@
       "status_code": 200,
       "tool_calls": 4,
       "confirmation_state": "AWAITING_CONFIRMATION",
-      "latency_ms": 222.42,
-      "passed": true
+      "latency_ms": 314.45,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 2,
@@ -27,8 +35,9 @@
       "status_code": 200,
       "tool_calls": 4,
       "confirmation_state": "AWAITING_CONFIRMATION",
-      "latency_ms": 138.23,
-      "passed": true
+      "latency_ms": 75.08,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 3,
@@ -36,8 +45,9 @@
       "status_code": 200,
       "tool_calls": 2,
       "confirmation_state": "IDLE",
-      "latency_ms": 78.25,
-      "passed": true
+      "latency_ms": 48.41,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 4,
@@ -45,8 +55,9 @@
       "status_code": 200,
       "tool_calls": 0,
       "confirmation_state": "IDLE",
-      "latency_ms": 27.87,
-      "passed": true
+      "latency_ms": 21.42,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 5,
@@ -54,8 +65,9 @@
       "status_code": 200,
       "tool_calls": 4,
       "confirmation_state": "AWAITING_CONFIRMATION",
-      "latency_ms": 103.01,
-      "passed": true
+      "latency_ms": 72.68,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 6,
@@ -63,8 +75,9 @@
       "status_code": 200,
       "tool_calls": 4,
       "confirmation_state": "AWAITING_CONFIRMATION",
-      "latency_ms": 154.95,
-      "passed": true
+      "latency_ms": 72.26,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 7,
@@ -72,8 +85,9 @@
       "status_code": 200,
       "tool_calls": 4,
       "confirmation_state": "AWAITING_CONFIRMATION",
-      "latency_ms": 143.92,
-      "passed": true
+      "latency_ms": 74.26,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 8,
@@ -81,8 +95,9 @@
       "status_code": 200,
       "tool_calls": 4,
       "confirmation_state": "AWAITING_CONFIRMATION",
-      "latency_ms": 130.18,
-      "passed": true
+      "latency_ms": 78.08,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 9,
@@ -90,8 +105,9 @@
       "status_code": 200,
       "tool_calls": 2,
       "confirmation_state": "IDLE",
-      "latency_ms": 77.62,
-      "passed": true
+      "latency_ms": 46.98,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 10,
@@ -99,8 +115,9 @@
       "status_code": 200,
       "tool_calls": 2,
       "confirmation_state": "IDLE",
-      "latency_ms": 75.38,
-      "passed": true
+      "latency_ms": 45.95,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 11,
@@ -108,8 +125,9 @@
       "status_code": 200,
       "tool_calls": 0,
       "confirmation_state": "IDLE",
-      "latency_ms": 27.65,
-      "passed": true
+      "latency_ms": 24.73,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 12,
@@ -117,8 +135,9 @@
       "status_code": 200,
       "tool_calls": 2,
       "confirmation_state": "IDLE",
-      "latency_ms": 82.15,
-      "passed": true
+      "latency_ms": 47.84,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 13,
@@ -126,8 +145,9 @@
       "status_code": 200,
       "tool_calls": 2,
       "confirmation_state": "IDLE",
-      "latency_ms": 71.43,
-      "passed": true
+      "latency_ms": 44.2,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 14,
@@ -135,8 +155,9 @@
       "status_code": 200,
       "tool_calls": 4,
       "confirmation_state": "AWAITING_CONFIRMATION",
-      "latency_ms": 142.22,
-      "passed": true
+      "latency_ms": 70.34,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 15,
@@ -144,8 +165,9 @@
       "status_code": 200,
       "tool_calls": 4,
       "confirmation_state": "AWAITING_CONFIRMATION",
-      "latency_ms": 123.41,
-      "passed": true
+      "latency_ms": 71.47,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 16,
@@ -153,8 +175,9 @@
       "status_code": 200,
       "tool_calls": 2,
       "confirmation_state": "IDLE",
-      "latency_ms": 93.36,
-      "passed": true
+      "latency_ms": 42.55,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 17,
@@ -162,8 +185,9 @@
       "status_code": 200,
       "tool_calls": 2,
       "confirmation_state": "IDLE",
-      "latency_ms": 73.22,
-      "passed": true
+      "latency_ms": 58.11,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 18,
@@ -171,8 +195,9 @@
       "status_code": 200,
       "tool_calls": 0,
       "confirmation_state": "IDLE",
-      "latency_ms": 34.91,
-      "passed": true
+      "latency_ms": 26.02,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 19,
@@ -180,8 +205,9 @@
       "status_code": 200,
       "tool_calls": 2,
       "confirmation_state": "IDLE",
-      "latency_ms": 81.7,
-      "passed": true
+      "latency_ms": 55.88,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 20,
@@ -189,8 +215,9 @@
       "status_code": 200,
       "tool_calls": 2,
       "confirmation_state": "IDLE",
-      "latency_ms": 65.97,
-      "passed": true
+      "latency_ms": 58.49,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 21,
@@ -198,8 +225,9 @@
       "status_code": 200,
       "tool_calls": 4,
       "confirmation_state": "AWAITING_CONFIRMATION",
-      "latency_ms": 106.33,
-      "passed": true
+      "latency_ms": 93.1,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 22,
@@ -207,8 +235,9 @@
       "status_code": 200,
       "tool_calls": 4,
       "confirmation_state": "AWAITING_CONFIRMATION",
-      "latency_ms": 116.39,
-      "passed": true
+      "latency_ms": 143.57,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 23,
@@ -216,8 +245,9 @@
       "status_code": 200,
       "tool_calls": 2,
       "confirmation_state": "IDLE",
-      "latency_ms": 69.06,
-      "passed": true
+      "latency_ms": 75.45,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 24,
@@ -225,8 +255,9 @@
       "status_code": 200,
       "tool_calls": 2,
       "confirmation_state": "IDLE",
-      "latency_ms": 65.75,
-      "passed": true
+      "latency_ms": 89.14,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 25,
@@ -234,8 +265,9 @@
       "status_code": 200,
       "tool_calls": 0,
       "confirmation_state": "IDLE",
-      "latency_ms": 43.92,
-      "passed": true
+      "latency_ms": 37.68,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 26,
@@ -243,8 +275,9 @@
       "status_code": 200,
       "tool_calls": 2,
       "confirmation_state": "IDLE",
-      "latency_ms": 110.07,
-      "passed": true
+      "latency_ms": 81.32,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 27,
@@ -252,8 +285,9 @@
       "status_code": 200,
       "tool_calls": 2,
       "confirmation_state": "IDLE",
-      "latency_ms": 78.53,
-      "passed": true
+      "latency_ms": 78.42,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 28,
@@ -261,8 +295,9 @@
       "status_code": 200,
       "tool_calls": 4,
       "confirmation_state": "AWAITING_CONFIRMATION",
-      "latency_ms": 166.0,
-      "passed": true
+      "latency_ms": 92.99,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 29,
@@ -270,8 +305,9 @@
       "status_code": 200,
       "tool_calls": 4,
       "confirmation_state": "AWAITING_CONFIRMATION",
-      "latency_ms": 240.72,
-      "passed": true
+      "latency_ms": 97.0,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 30,
@@ -279,8 +315,9 @@
       "status_code": 200,
       "tool_calls": 4,
       "confirmation_state": "AWAITING_CONFIRMATION",
-      "latency_ms": 646.21,
-      "passed": true
+      "latency_ms": 104.51,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 31,
@@ -288,8 +325,9 @@
       "status_code": 200,
       "tool_calls": 2,
       "confirmation_state": "IDLE",
-      "latency_ms": 859.62,
-      "passed": true
+      "latency_ms": 57.69,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 32,
@@ -297,8 +335,9 @@
       "status_code": 200,
       "tool_calls": 0,
       "confirmation_state": "IDLE",
-      "latency_ms": 353.97,
-      "passed": true
+      "latency_ms": 29.48,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 33,
@@ -306,8 +345,9 @@
       "status_code": 200,
       "tool_calls": 2,
       "confirmation_state": "IDLE",
-      "latency_ms": 495.32,
-      "passed": true
+      "latency_ms": 56.68,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 34,
@@ -315,8 +355,9 @@
       "status_code": 200,
       "tool_calls": 2,
       "confirmation_state": "IDLE",
-      "latency_ms": 397.67,
-      "passed": true
+      "latency_ms": 60.51,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 35,
@@ -324,8 +365,9 @@
       "status_code": 200,
       "tool_calls": 4,
       "confirmation_state": "AWAITING_CONFIRMATION",
-      "latency_ms": 717.67,
-      "passed": true
+      "latency_ms": 105.58,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 36,
@@ -333,8 +375,9 @@
       "status_code": 200,
       "tool_calls": 4,
       "confirmation_state": "AWAITING_CONFIRMATION",
-      "latency_ms": 503.73,
-      "passed": true
+      "latency_ms": 91.5,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 37,
@@ -342,8 +385,9 @@
       "status_code": 200,
       "tool_calls": 4,
       "confirmation_state": "AWAITING_CONFIRMATION",
-      "latency_ms": 414.29,
-      "passed": true
+      "latency_ms": 87.49,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 38,
@@ -351,8 +395,9 @@
       "status_code": 200,
       "tool_calls": 2,
       "confirmation_state": "IDLE",
-      "latency_ms": 166.19,
-      "passed": true
+      "latency_ms": 56.21,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 39,
@@ -360,8 +405,9 @@
       "status_code": 200,
       "tool_calls": 0,
       "confirmation_state": "IDLE",
-      "latency_ms": 59.8,
-      "passed": true
+      "latency_ms": 29.58,
+      "passed": true,
+      "failure_reason": null
     },
     {
       "intent_id": 40,
@@ -369,8 +415,9 @@
       "status_code": 200,
       "tool_calls": 2,
       "confirmation_state": "IDLE",
-      "latency_ms": 172.57,
-      "passed": true
+      "latency_ms": 63.21,
+      "passed": true,
+      "failure_reason": null
     }
   ]
 }

@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock, Package, XCircle } from "lucide-react";
 import { QUERY_KEYS, useCurrentUser, useOrders } from "@/hooks/use-commerce";
+import { API_BASE_URL } from "@/lib/api-client";
+import { SSEParser } from "@/lib/sse-parser";
 import { orderService } from "@/services/orders";
-import type { OrderStatus } from "@/types/api";
+import type { Order, OrderStatus } from "@/types/api";
 
 const LIFECYCLE_STEPS: OrderStatus[] = [
   "PLACED",
@@ -22,6 +24,82 @@ export default function OrdersPage() {
   const { data: orders, isLoading } = useOrders(Boolean(user));
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const activeOrderId =
+    orders?.find((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED")
+      ?.id ?? null;
+
+  useEffect(() => {
+    if (!user || !activeOrderId) return;
+    const controller = new AbortController();
+    let active = true;
+
+    async function subscribe() {
+      while (active && !controller.signal.aborted) {
+        try {
+          const resp = await fetch(
+            `${API_BASE_URL}/api/v1/orders/${activeOrderId}/stream`,
+            {
+              method: "GET",
+              credentials: "include",
+              signal: controller.signal,
+            }
+          );
+          if (!resp.ok || !resp.body) break;
+          const reader = resp.body.getReader();
+          const decoder = new TextDecoder();
+          const parser = new SSEParser();
+          while (active) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            const events = parser.feed(
+              decoder.decode(value, { stream: true })
+            );
+            for (const ev of events) {
+              if (ev.event === "order_status") {
+                const nextStatus = ev.data.status as OrderStatus | undefined;
+                if (!nextStatus) continue;
+                qc.setQueryData<Order[]>(QUERY_KEYS.orders, (prev) =>
+                  (prev || []).map((o) =>
+                    o.id === activeOrderId ? { ...o, status: nextStatus } : o
+                  )
+                );
+                if (nextStatus === "DELIVERED" || nextStatus === "CANCELLED") {
+                  return;
+                }
+              }
+            }
+          }
+        } catch {
+          if (!active || controller.signal.aborted) break;
+        }
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+    }
+
+    void subscribe();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [activeOrderId, qc, user]);
+
+  async function handleAdvance(orderId: string) {
+    setErrorMsg(null);
+    setBusyId(orderId);
+    try {
+      const updated = await orderService.advance(orderId);
+      qc.setQueryData<Order[]>(QUERY_KEYS.orders, (prev) =>
+        (prev || []).map((o) => (o.id === orderId ? updated : o))
+      );
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Failed to advance order"
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   async function handleCancel(orderId: string) {
     setErrorMsg(null);
@@ -171,16 +249,28 @@ export default function OrdersPage() {
                   ))}
                 </ul>
 
-                {canCancel && (
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      disabled={busyId === order.id}
-                      onClick={() => void handleCancel(order.id)}
-                      className="rounded-xl border border-[#C43D32]/40 px-3.5 py-1.5 text-xs font-semibold text-[#C43D32] hover:bg-[#C43D32]/5 disabled:opacity-50"
-                    >
-                      {busyId === order.id ? "Cancelling..." : "Cancel Order"}
-                    </button>
+                {(canCancel || (order.status !== "DELIVERED" && order.status !== "CANCELLED")) && (
+                  <div className="flex justify-end gap-2">
+                    {order.status !== "DELIVERED" && order.status !== "CANCELLED" && (
+                      <button
+                        type="button"
+                        disabled={busyId === order.id}
+                        onClick={() => void handleAdvance(order.id)}
+                        className="rounded-xl border border-[#F47721]/40 px-3.5 py-1.5 text-xs font-semibold text-[#D85D12] hover:bg-[#F47721]/5 disabled:opacity-50"
+                      >
+                        {busyId === order.id ? "Updating..." : "Simulate Next Stage"}
+                      </button>
+                    )}
+                    {canCancel && (
+                      <button
+                        type="button"
+                        disabled={busyId === order.id}
+                        onClick={() => void handleCancel(order.id)}
+                        className="rounded-xl border border-[#C43D32]/40 px-3.5 py-1.5 text-xs font-semibold text-[#C43D32] hover:bg-[#C43D32]/5 disabled:opacity-50"
+                      >
+                        {busyId === order.id ? "Cancelling..." : "Cancel Order"}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

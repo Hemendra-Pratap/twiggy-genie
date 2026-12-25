@@ -12,6 +12,7 @@ from app.schemas.user import (
     UserProfileUpdateRequest,
     UserResponse,
 )
+from app.services.preference_memory import get_user_preference_memory
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -37,3 +38,12 @@ def update_my_profile(
     updates = payload.model_dump(exclude_unset=True)
     updated = UserRepository(db).update_profile(current_user.profile, updates)
     return UserProfileResponse.model_validate(updated)
+
+
+@router.get("/me/memory")
+def get_my_preference_memory(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Return user-scoped preference memory derived from profile and order history."""
+    return get_user_preference_memory(db, current_user)

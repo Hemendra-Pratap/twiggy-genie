@@ -27,4 +27,9 @@ export const orderService = {
       method: "POST",
       body: JSON.stringify({ reason }),
     }),
+
+  advance: (id: string) =>
+    apiFetch<Order>(`/api/v1/orders/${id}/advance`, {
+      method: "POST",
+    }),
 };
