@@ -370,4 +370,61 @@ describe("Temporary ServiceWakeupToast & central ServiceHealthManager", () => {
     useUIStore.getState().closeCart();
     expect(useUIStore.getState().isCartOpen).toBe(false);
   });
+
+  it("8. transitions both header indicators from red/amber to green on exact /health/ready 200 payload", async () => {
+    let healthy = false;
+    const fetchMock = vi.fn().mockImplementation(async () => {
+      if (!healthy) {
+        throw new Error("Timeout");
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: "ok",
+          backend: "live",
+          database: "live",
+        }),
+      };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container, unmount } = mountElement(
+      <ToastHarness
+        options={{
+          retryIntervalMs: 5_000,
+          toastDurationMs: 6_500,
+          recoveredDisplayMs: 6_000,
+        }}
+      />
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const backendEl = container.querySelector(
+      '[data-testid="backend-status-indicator"]'
+    );
+    const dbEl = container.querySelector(
+      '[data-testid="database-status-indicator"]'
+    );
+    expect(backendEl?.getAttribute("data-status")).toBe("down");
+    expect(dbEl?.getAttribute("data-status")).toBe("unknown");
+
+    healthy = true;
+    await act(async () => {
+      vi.advanceTimersByTime(5_000);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(backendEl?.getAttribute("data-status")).toBe("live");
+    expect(dbEl?.getAttribute("data-status")).toBe("live");
+    expect(backendEl?.innerHTML).toContain("bg-[#287A50]");
+    expect(dbEl?.innerHTML).toContain("bg-[#287A50]");
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/health/ready");
+    unmount();
+  });
 });
