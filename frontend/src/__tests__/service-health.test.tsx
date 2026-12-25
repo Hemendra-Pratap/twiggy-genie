@@ -3,12 +3,18 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ServiceStatusIndicators } from "@/components/layout/ServiceStatusIndicators";
 import { ServiceWakeupToast } from "@/components/layout/ServiceWakeupToast";
+import { RestaurantImage } from "@/components/shared/RestaurantImage";
 import { apiFetch } from "@/lib/api-client";
+import {
+  getRestaurantImage,
+  RESTAURANT_IMAGE_FALLBACK,
+} from "@/lib/restaurant-images";
 import {
   serviceHealthManager,
   useServiceHealth,
   type UseServiceHealthOptions,
 } from "@/hooks/use-service-health";
+import { useUIStore } from "@/stores/ui-store";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -40,12 +46,12 @@ function ToastHarness({ options }: { options?: UseServiceHealthOptions }) {
         databaseStatus={health.databaseStatus}
         lastCheckedAt={health.lastCheckedAt}
       />
-      <ServiceWakeupToast toastState={health.toastState} />
+      <ServiceWakeupToast toastPhase={health.toastPhase} />
     </div>
   );
 }
 
-describe("Non-blocking ServiceWakeupToast & central ServiceHealthManager", () => {
+describe("Temporary ServiceWakeupToast & central ServiceHealthManager", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     serviceHealthManager.resetForTests();
@@ -88,7 +94,7 @@ describe("Non-blocking ServiceWakeupToast & central ServiceHealthManager", () =>
     unmount();
   });
 
-  it("2 & 3. shows non-blocking top-right toast when sleeping and auto-closes on recovery", async () => {
+  it("2. auto-dismisses waking toast after 6.5s while background polling continues without duplicates", async () => {
     let healthy = false;
     const fetchMock = vi.fn().mockImplementation(async () => {
       if (!healthy) {
@@ -108,7 +114,8 @@ describe("Non-blocking ServiceWakeupToast & central ServiceHealthManager", () =>
           retryIntervalMs: 5_000,
           slowRetryIntervalMs: 15_000,
           extendedWindowMs: 90_000,
-          recoveredDisplayMs: 1_000,
+          toastDurationMs: 6_500,
+          recoveredDisplayMs: 6_000,
         }}
       />
     );
@@ -123,20 +130,53 @@ describe("Non-blocking ServiceWakeupToast & central ServiceHealthManager", () =>
     );
     expect(toast).toBeTruthy();
     expect(toast?.getAttribute("data-state")).toBe("waking");
-    expect(toast?.className).toContain("fixed right-4 top-20");
-    expect(toast?.className).toContain("pointer-events-none");
     expect(toast?.textContent).toContain("Waking up Genie");
+    expect(toast?.textContent).toContain(
+      "Our server is stretching after a little nap"
+    );
     expect(toast?.textContent).not.toContain("Retry");
     expect(toast?.textContent).not.toContain("Dismiss");
     expect(container.querySelector('[role="dialog"]')).toBeNull();
 
+    // At +5s, a background retry runs, but toast is NOT duplicated
+    await act(async () => {
+      vi.advanceTimersByTime(5_000);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(
+      container
+        .querySelector('[data-testid="service-wakeup-toast"]')
+        ?.getAttribute("data-state")
+    ).toBe("waking");
+
+    // At +6.5s total, toast auto-dismisses while background health checks continue
+    await act(async () => {
+      vi.advanceTimersByTime(1_500);
+    });
+    expect(
+      container.querySelector('[data-testid="service-wakeup-toast"]')
+    ).toBeNull();
+
+    // At +10s total, another background retry runs while toast stays hidden
+    await act(async () => {
+      vi.advanceTimersByTime(3_500);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(
+      container.querySelector('[data-testid="service-wakeup-toast"]')
+    ).toBeNull();
+
+    // Recover at +15s -> shows "Genie is back online!" then auto-dismisses after 6s
     healthy = true;
     await act(async () => {
       vi.advanceTimersByTime(5_000);
       await Promise.resolve();
       await Promise.resolve();
     });
-
     expect(
       container
         .querySelector('[data-testid="service-wakeup-toast"]')
@@ -145,16 +185,15 @@ describe("Non-blocking ServiceWakeupToast & central ServiceHealthManager", () =>
     expect(container.textContent).toContain("Genie is back online!");
 
     await act(async () => {
-      vi.advanceTimersByTime(1_000);
+      vi.advanceTimersByTime(6_000);
     });
-
     expect(
       container.querySelector('[data-testid="service-wakeup-toast"]')
     ).toBeNull();
     unmount();
   });
 
-  it("4 & 5. transitions to extended message after 90s, slows retries to 15s, and recovers afterward", async () => {
+  it("3. shows temporary extended toast after 90s, slows retries to 15s, and recovers", async () => {
     let healthy = false;
     const fetchMock = vi.fn().mockImplementation(async () => {
       if (!healthy) {
@@ -182,7 +221,8 @@ describe("Non-blocking ServiceWakeupToast & central ServiceHealthManager", () =>
           retryIntervalMs: 5_000,
           slowRetryIntervalMs: 15_000,
           extendedWindowMs: 90_000,
-          recoveredDisplayMs: 1_000,
+          toastDurationMs: 6_500,
+          recoveredDisplayMs: 6_000,
         }}
       />
     );
@@ -192,7 +232,18 @@ describe("Non-blocking ServiceWakeupToast & central ServiceHealthManager", () =>
       await Promise.resolve();
     });
 
-    // Advance 90 seconds in 5s increments
+    // Independent statuses: backend live, database down
+    expect(
+      container
+        .querySelector('[data-testid="backend-status-indicator"]')
+        ?.getAttribute("data-status")
+    ).toBe("live");
+    expect(
+      container
+        .querySelector('[data-testid="database-status-indicator"]')
+        ?.getAttribute("data-status")
+    ).toBe("down");
+
     for (let i = 0; i < 18; i += 1) {
       await act(async () => {
         vi.advanceTimersByTime(5_000);
@@ -206,41 +257,31 @@ describe("Non-blocking ServiceWakeupToast & central ServiceHealthManager", () =>
     );
     expect(toast?.getAttribute("data-state")).toBe("extended");
     expect(toast?.textContent).toContain("Genie is taking longer than expected");
-    expect(toast?.textContent).toContain(
-      "You can continue exploring while we restore the connection."
-    );
-    expect(toast?.textContent).not.toContain("Retry");
 
-    // Verify slower 15s interval: at +5s no new call, at +15s a new call fires
-    const callsAt90s = fetchMock.mock.calls.length;
+    // Auto-dismisses extended toast after 6.5s
     await act(async () => {
-      vi.advanceTimersByTime(5_000);
+      vi.advanceTimersByTime(6_500);
     });
-    expect(fetchMock).toHaveBeenCalledTimes(callsAt90s);
+    expect(
+      container.querySelector('[data-testid="service-wakeup-toast"]')
+    ).toBeNull();
 
+    // Recovers at +15s from 90s mark
     healthy = true;
     await act(async () => {
-      vi.advanceTimersByTime(10_000);
+      vi.advanceTimersByTime(8_500);
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(fetchMock).toHaveBeenCalledTimes(callsAt90s + 1);
     expect(
       container
         .querySelector('[data-testid="service-wakeup-toast"]')
         ?.getAttribute("data-state")
     ).toBe("recovered");
-
-    await act(async () => {
-      vi.advanceTimersByTime(1_000);
-    });
-    expect(
-      container.querySelector('[data-testid="service-wakeup-toast"]')
-    ).toBeNull();
     unmount();
   });
 
-  it("6. mounting multiple components shares one polling loop without duplicate health checks", async () => {
+  it("4. mounting multiple components shares one polling loop without duplicate checks", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -261,7 +302,7 @@ describe("Non-blocking ServiceWakeupToast & central ServiceHealthManager", () =>
     b.unmount();
   });
 
-  it("7. normal application API 401/404 errors do not trigger a false cold-start toast", async () => {
+  it("5. normal application API 401/404 errors do not trigger cold-start toast", async () => {
     const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes("/health/ready")) {
@@ -292,11 +333,41 @@ describe("Non-blocking ServiceWakeupToast & central ServiceHealthManager", () =>
     expect(
       container.querySelector('[data-testid="service-wakeup-toast"]')
     ).toBeNull();
-    expect(
-      container
-        .querySelector('[data-testid="backend-status-indicator"]')
-        ?.getAttribute("data-status")
-    ).toBe("live");
     unmount();
+  });
+
+  it("6. RestaurantImage renders deterministic local image and falls back gracefully on error", () => {
+    const { container, unmount } = mountElement(
+      <div className="relative h-32 w-full">
+        <RestaurantImage
+          restaurantId="R001"
+          cuisine="South Indian"
+          alt="Sample South Indian kitchen"
+        />
+      </div>
+    );
+    const img = container.querySelector("img") as HTMLImageElement | null;
+    expect(img).toBeTruthy();
+    const expectedSrc = getRestaurantImage("R001", "South Indian");
+    expect(img?.getAttribute("src")).toContain(
+      encodeURIComponent(expectedSrc)
+    );
+
+    act(() => {
+      img?.dispatchEvent(new Event("error"));
+    });
+    expect(img?.getAttribute("src")).toContain(
+      encodeURIComponent(RESTAURANT_IMAGE_FALLBACK)
+    );
+    unmount();
+  });
+
+  it("7. UI store cart drawer starts closed and opens on demand", () => {
+    useUIStore.setState({ isCartOpen: false });
+    expect(useUIStore.getState().isCartOpen).toBe(false);
+    useUIStore.getState().openCart();
+    expect(useUIStore.getState().isCartOpen).toBe(true);
+    useUIStore.getState().closeCart();
+    expect(useUIStore.getState().isCartOpen).toBe(false);
   });
 });

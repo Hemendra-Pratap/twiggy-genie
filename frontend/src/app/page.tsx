@@ -231,16 +231,24 @@ export default function HomePage() {
         </div>
 
         {featuredLoading ? (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
               <div
                 key={i}
-                className="h-36 animate-pulse rounded-2xl border border-[#F3E9DC] bg-white"
+                className="h-56 animate-pulse rounded-2xl border border-[#F3E9DC] bg-white"
               />
             ))}
           </div>
+        ) : !featured || featured.items.length === 0 ? (
+          <div className="rounded-2xl border border-[#F3E9DC] bg-white p-8 text-center text-sm text-[#76675B]">
+            No sample kitchens found for {selectedCity}. Try switching city or{" "}
+            <Link href="/discover" className="font-semibold text-[#D85D12] hover:underline">
+              browse all restaurants
+            </Link>
+            .
+          </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {(featured?.items || []).map((r) => (
               <Link
                 key={r.id}

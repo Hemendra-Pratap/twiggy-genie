@@ -19,7 +19,6 @@ import { QUERY_KEYS, useCart, useCurrentUser } from "@/hooks/use-commerce";
 import { buildLoginUrl } from "@/lib/auth-redirect";
 import { authService } from "@/services/auth";
 import { useUIStore } from "@/stores/ui-store";
-import { CartContent } from "@/components/cart/CartContent";
 import { CartDrawer } from "@/components/cart/CartDrawer";
 import { ServiceStatusIndicators } from "@/components/layout/ServiceStatusIndicators";
 import { ServiceWakeupToast } from "@/components/layout/ServiceWakeupToast";
@@ -160,7 +159,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               type="button"
               onClick={openCart}
               aria-label="Open cart"
-              className="relative flex items-center gap-1.5 rounded-xl border border-[#F3E9DC] bg-white px-3 py-1.5 text-sm font-semibold text-[#29231F] transition-colors hover:border-[#F47721] hover:text-[#D85D12] lg:hidden"
+              className="relative flex items-center gap-1.5 rounded-xl border border-[#F3E9DC] bg-white px-3 py-1.5 text-sm font-semibold text-[#29231F] transition-colors hover:border-[#F47721] hover:text-[#D85D12]"
             >
               <ShoppingBag className="h-4 w-4 text-[#F47721]" />
               <span className="hidden sm:inline">Cart</span>
@@ -268,32 +267,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       </header>
 
-      <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_370px]">
-        <main className="min-w-0 flex-1">{children}</main>
-        <aside
-          aria-label="Persistent cart sidebar"
-          className="hidden flex-col border-l border-[#F3E9DC] bg-white lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh-4rem)]"
-        >
-          <div className="flex items-center justify-between border-b border-[#F3E9DC] px-5 py-4">
-            <div className="flex items-center gap-2">
-              <ShoppingBag className="h-4 w-4 text-[#F47721]" />
-              <h2 className="font-display text-base font-bold text-[#29231F]">
-                Your Cart
-              </h2>
-            </div>
-            {cartCount > 0 && (
-              <span className="tabular-nums rounded-full bg-[#F47721]/15 px-2.5 py-0.5 text-xs font-bold text-[#D85D12]">
-                {cartCount} {cartCount === 1 ? "item" : "items"}
-              </span>
-            )}
-          </div>
-          <div className="min-h-0 flex-1">
-            <CartContent />
-          </div>
-        </aside>
-      </div>
+      <main className="min-w-0 flex-1 w-full">{children}</main>
       <CartDrawer />
-      <ServiceWakeupToast toastState={serviceHealth.toastState} />
+      <ServiceWakeupToast toastPhase={serviceHealth.toastPhase} />
     </div>
   );
 }

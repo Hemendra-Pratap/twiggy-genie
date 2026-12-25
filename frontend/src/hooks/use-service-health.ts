@@ -5,14 +5,14 @@ import { API_BASE_URL } from "@/lib/api-client";
 
 export type BackendHealthStatus = "checking" | "live" | "down";
 export type DatabaseHealthStatus = "checking" | "live" | "down" | "unknown";
-export type WakeupToastState = "idle" | "waking" | "extended" | "recovered";
+export type WakeupToastPhase = "hidden" | "waking" | "extended" | "recovered";
 
 export interface ServiceHealthState {
   backendStatus: BackendHealthStatus;
   databaseStatus: DatabaseHealthStatus;
   lastCheckedAt: Date | null;
   isOffline: boolean;
-  toastState: WakeupToastState;
+  toastPhase: WakeupToastPhase;
 }
 
 export interface UseServiceHealthOptions {
@@ -21,6 +21,7 @@ export interface UseServiceHealthOptions {
   slowRetryIntervalMs?: number;
   extendedWindowMs?: number;
   requestTimeoutMs?: number;
+  toastDurationMs?: number;
   recoveredDisplayMs?: number;
 }
 
@@ -36,7 +37,8 @@ const DEFAULT_OPTIONS: Required<UseServiceHealthOptions> = {
   slowRetryIntervalMs: 15_000,
   extendedWindowMs: 90_000,
   requestTimeoutMs: 4_000,
-  recoveredDisplayMs: 3_000,
+  toastDurationMs: 6_500,
+  recoveredDisplayMs: 6_000,
 };
 
 class ServiceHealthManager {
@@ -45,7 +47,7 @@ class ServiceHealthManager {
     databaseStatus: "checking",
     lastCheckedAt: null,
     isOffline: typeof navigator !== "undefined" ? !navigator.onLine : false,
-    toastState: "idle",
+    toastPhase: "hidden",
   };
 
   private listeners = new Set<(state: ServiceHealthState) => void>();
@@ -55,8 +57,10 @@ class ServiceHealthManager {
   private abortController: AbortController | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
-  private recoveredTimer: ReturnType<typeof setTimeout> | null = null;
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private unavailableSinceMs: number | null = null;
+  private shownWakingForOutage = false;
+  private shownExtendedForOutage = false;
   private started = false;
 
   subscribe(
@@ -94,7 +98,7 @@ class ServiceHealthManager {
   };
 
   private handleOffline = () => {
-    this.markUnavailable();
+    this.markUnavailable(false, false);
     this.emit({ isOffline: true });
   };
 
@@ -113,10 +117,7 @@ class ServiceHealthManager {
       ) {
         return;
       }
-      if (
-        this.state.toastState === "waking" ||
-        this.state.toastState === "extended"
-      ) {
+      if (this.unavailableSinceMs !== null) {
         return;
       }
       void this.checkNow();
@@ -134,18 +135,14 @@ class ServiceHealthManager {
       clearInterval(this.pollTimer);
       this.pollTimer = null;
     }
-    if (this.retryTimer) {
-      clearTimeout(this.retryTimer);
-      this.retryTimer = null;
-    }
-    if (this.recoveredTimer) {
-      clearTimeout(this.recoveredTimer);
-      this.recoveredTimer = null;
-    }
+    this.clearRetryTimer();
+    this.clearToastTimer();
     this.abortController?.abort();
     this.abortController = null;
     this.inFlight = false;
     this.unavailableSinceMs = null;
+    this.shownWakingForOutage = false;
+    this.shownExtendedForOutage = false;
 
     if (typeof window !== "undefined") {
       window.removeEventListener("online", this.handleOnline);
@@ -160,11 +157,26 @@ class ServiceHealthManager {
     }
   }
 
-  private clearRecoveredTimer() {
-    if (this.recoveredTimer) {
-      clearTimeout(this.recoveredTimer);
-      this.recoveredTimer = null;
+  private clearToastTimer() {
+    if (this.toastTimer) {
+      clearTimeout(this.toastTimer);
+      this.toastTimer = null;
     }
+  }
+
+  private showTemporaryToast(
+    phase: Exclude<WakeupToastPhase, "hidden">,
+    durationMs: number
+  ) {
+    this.clearToastTimer();
+    this.emit({ toastPhase: phase });
+    this.toastTimer = setTimeout(() => {
+      this.toastTimer = null;
+      if (!this.started) return;
+      if (this.state.toastPhase === phase) {
+        this.emit({ toastPhase: "hidden" });
+      }
+    }, durationMs);
   }
 
   private scheduleNextRetry() {
@@ -178,8 +190,9 @@ class ServiceHealthManager {
       ? this.options.slowRetryIntervalMs
       : this.options.retryIntervalMs;
 
-    if (isExtended && this.state.toastState !== "extended") {
-      this.emit({ toastState: "extended" });
+    if (isExtended && !this.shownExtendedForOutage) {
+      this.shownExtendedForOutage = true;
+      this.showTemporaryToast("extended", this.options.toastDurationMs);
     }
 
     this.retryTimer = setTimeout(() => {
@@ -188,28 +201,36 @@ class ServiceHealthManager {
       if (
         this.unavailableSinceMs !== null &&
         Date.now() - this.unavailableSinceMs >= this.options.extendedWindowMs &&
-        this.state.toastState !== "extended"
+        !this.shownExtendedForOutage
       ) {
-        this.emit({ toastState: "extended" });
+        this.shownExtendedForOutage = true;
+        this.showTemporaryToast("extended", this.options.toastDurationMs);
       }
       void this.checkNow();
     }, delay);
   }
 
-  private markUnavailable(backendLive = false, dbDown = false) {
-    this.clearRecoveredTimer();
+  private markUnavailable(backendLive: boolean, dbDown: boolean) {
     if (this.unavailableSinceMs === null) {
       this.unavailableSinceMs = Date.now();
     }
     const elapsed = Date.now() - this.unavailableSinceMs;
-    const nextToast: WakeupToastState =
-      elapsed >= this.options.extendedWindowMs ? "extended" : "waking";
 
     this.emit({
       backendStatus: backendLive ? "live" : "down",
       databaseStatus: backendLive ? (dbDown ? "down" : "unknown") : "unknown",
-      toastState: nextToast,
     });
+
+    if (elapsed >= this.options.extendedWindowMs) {
+      if (!this.shownExtendedForOutage) {
+        this.shownExtendedForOutage = true;
+        this.showTemporaryToast("extended", this.options.toastDurationMs);
+      }
+    } else if (!this.shownWakingForOutage) {
+      this.shownWakingForOutage = true;
+      this.showTemporaryToast("waking", this.options.toastDurationMs);
+    }
+
     this.scheduleNextRetry();
   }
 
@@ -255,36 +276,21 @@ class ServiceHealthManager {
         body?.backend === "live" &&
         body?.database === "live"
       ) {
-        const wasUnavailable =
-          this.state.toastState === "waking" ||
-          this.state.toastState === "extended";
+        const wasOutage = this.unavailableSinceMs !== null;
         this.unavailableSinceMs = null;
+        this.shownWakingForOutage = false;
+        this.shownExtendedForOutage = false;
         this.clearRetryTimer();
 
-        if (wasUnavailable) {
-          this.emit({
-            backendStatus: "live",
-            databaseStatus: "live",
-            lastCheckedAt: new Date(),
-            isOffline: false,
-            toastState: "recovered",
-          });
-          this.clearRecoveredTimer();
-          this.recoveredTimer = setTimeout(() => {
-            this.recoveredTimer = null;
-            if (!this.started) return;
-            if (this.state.toastState === "recovered") {
-              this.emit({ toastState: "idle" });
-            }
-          }, this.options.recoveredDisplayMs);
-        } else {
-          this.emit({
-            backendStatus: "live",
-            databaseStatus: "live",
-            lastCheckedAt: new Date(),
-            isOffline: false,
-            toastState: "idle",
-          });
+        this.emit({
+          backendStatus: "live",
+          databaseStatus: "live",
+          lastCheckedAt: new Date(),
+          isOffline: false,
+        });
+
+        if (wasOutage) {
+          this.showTemporaryToast("recovered", this.options.recoveredDisplayMs);
         }
         return;
       }
@@ -315,7 +321,7 @@ class ServiceHealthManager {
       databaseStatus: "checking",
       lastCheckedAt: null,
       isOffline: typeof navigator !== "undefined" ? !navigator.onLine : false,
-      toastState: "idle",
+      toastPhase: "hidden",
     };
   }
 }
@@ -330,7 +336,7 @@ export function useServiceHealth(
     databaseStatus: "checking",
     lastCheckedAt: null,
     isOffline: typeof navigator !== "undefined" ? !navigator.onLine : false,
-    toastState: "idle",
+    toastPhase: "hidden",
   }));
 
   useEffect(() => {

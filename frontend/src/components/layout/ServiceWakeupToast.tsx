@@ -1,24 +1,24 @@
 "use client";
 
 import { CheckCircle2, Loader2 } from "lucide-react";
-import type { WakeupToastState } from "@/hooks/use-service-health";
+import type { WakeupToastPhase } from "@/hooks/use-service-health";
 
 interface ServiceWakeupToastProps {
-  toastState: WakeupToastState;
+  toastPhase: WakeupToastPhase;
 }
 
-export function ServiceWakeupToast({ toastState }: ServiceWakeupToastProps) {
-  if (toastState === "idle") return null;
+export function ServiceWakeupToast({ toastPhase }: ServiceWakeupToastProps) {
+  if (toastPhase === "hidden") return null;
 
-  const isRecovered = toastState === "recovered";
-  const isExtended = toastState === "extended";
+  const isRecovered = toastPhase === "recovered";
+  const isExtended = toastPhase === "extended";
 
   return (
     <div
       role="status"
       aria-live="polite"
       data-testid="service-wakeup-toast"
-      data-state={toastState}
+      data-state={toastPhase}
       className="pointer-events-none fixed right-4 top-20 z-50 w-[min(calc(100vw-2rem),22rem)]"
     >
       <div className="pointer-events-auto flex items-start gap-3 rounded-2xl border border-[#F3E9DC] bg-[#FFFFFF]/95 p-3.5 shadow-lg backdrop-blur-sm">
@@ -50,7 +50,7 @@ export function ServiceWakeupToast({ toastState }: ServiceWakeupToastProps) {
             <p className="mt-0.5 text-xs leading-relaxed text-[#76675B]">
               {isExtended
                 ? "We're still trying to reconnect. You can continue exploring while we restore the connection."
-                : "Our server is starting after a period of inactivity. We're reconnecting automatically. This may take a little while."}
+                : "Our server is stretching after a little nap. We're reconnecting automatically. Hang tight!"}
             </p>
           )}
         </div>

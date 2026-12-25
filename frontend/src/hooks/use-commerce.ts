@@ -5,6 +5,7 @@ import { authService } from "@/services/auth";
 import { cartService } from "@/services/cart";
 import { orderService } from "@/services/orders";
 import { agentService } from "@/services/agent";
+import { useUIStore } from "@/stores/ui-store";
 
 export const QUERY_KEYS = {
   me: ["auth", "me"] as const,
@@ -41,7 +42,10 @@ export function useCartMutations() {
   const addItem = useMutation({
     mutationFn: ({ dishId, quantity }: { dishId: string; quantity?: number }) =>
       cartService.addItem(dishId, quantity ?? 1),
-    onSuccess: invalidateCart,
+    onSuccess: async () => {
+      await invalidateCart();
+      useUIStore.getState().openCart();
+    },
   });
 
   const updateItem = useMutation({

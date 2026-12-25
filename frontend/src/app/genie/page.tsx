@@ -346,6 +346,9 @@ export default function GeniePage() {
             if (!failed && (toolName === "add_to_cart" || toolName === "place_order")) {
               void qc.invalidateQueries({ queryKey: QUERY_KEYS.cart });
               void qc.invalidateQueries({ queryKey: QUERY_KEYS.orders });
+              if (toolName === "add_to_cart") {
+                useUIStore.getState().openCart();
+              }
             }
           } else if (ev.event === "message_delta") {
             setStreamingText((prev) => prev + String(ev.data.text || ""));
