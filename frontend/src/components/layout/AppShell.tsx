@@ -22,7 +22,7 @@ import { useUIStore } from "@/stores/ui-store";
 import { CartContent } from "@/components/cart/CartContent";
 import { CartDrawer } from "@/components/cart/CartDrawer";
 import { ServiceStatusIndicators } from "@/components/layout/ServiceStatusIndicators";
-import { ServiceWakeupModal } from "@/components/layout/ServiceWakeupModal";
+import { ServiceWakeupToast } from "@/components/layout/ServiceWakeupToast";
 import { useServiceHealth } from "@/hooks/use-service-health";
 
 const NAV_ITEMS = [
@@ -132,16 +132,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               backendStatus={serviceHealth.backendStatus}
               databaseStatus={serviceHealth.databaseStatus}
               lastCheckedAt={serviceHealth.lastCheckedAt}
-              onStatusClick={() => {
-                if (
-                  serviceHealth.backendStatus !== "live" ||
-                  serviceHealth.databaseStatus !== "live"
-                ) {
-                  serviceHealth.openWakeup();
-                } else {
-                  void serviceHealth.checkNow();
-                }
-              }}
             />
             <div className="hidden items-center gap-1.5 rounded-xl border border-[#F3E9DC] bg-[#FFFCF7] px-3 py-1.5 text-xs font-medium text-[#29231F] sm:flex">
               <MapPin className="h-3.5 w-3.5 text-[#F47721]" />
@@ -303,15 +293,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
       </div>
       <CartDrawer />
-      <ServiceWakeupModal
-        open={serviceHealth.wakeupOpen}
-        backendStatus={serviceHealth.backendStatus}
-        databaseStatus={serviceHealth.databaseStatus}
-        secondsLeft={serviceHealth.secondsLeft}
-        recoveryPhase={serviceHealth.recoveryPhase}
-        onRetry={() => void serviceHealth.checkNow({ restartCountdown: true })}
-        onDismiss={serviceHealth.dismissWakeup}
-      />
+      <ServiceWakeupToast toastState={serviceHealth.toastState} />
     </div>
   );
 }

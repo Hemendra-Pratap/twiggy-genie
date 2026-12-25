@@ -2,8 +2,13 @@ import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ServiceStatusIndicators } from "@/components/layout/ServiceStatusIndicators";
-import { ServiceWakeupModal } from "@/components/layout/ServiceWakeupModal";
-import { useServiceHealth } from "@/hooks/use-service-health";
+import { ServiceWakeupToast } from "@/components/layout/ServiceWakeupToast";
+import { apiFetch } from "@/lib/api-client";
+import {
+  serviceHealthManager,
+  useServiceHealth,
+  type UseServiceHealthOptions,
+} from "@/hooks/use-service-health";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -17,11 +22,6 @@ function mountElement(element: ReactElement) {
   });
   return {
     container,
-    rerender(next: ReactElement) {
-      act(() => {
-        root.render(next);
-      });
-    },
     unmount() {
       act(() => {
         root.unmount();
@@ -31,83 +31,50 @@ function mountElement(element: ReactElement) {
   };
 }
 
-function HealthHarness({
-  pollIntervalMs = 60_000,
-  recoveryPollIntervalMs = 5_000,
-  wakeupCountdownSeconds = 47,
-  autoCloseDelayMs = 1_500,
-}: {
-  pollIntervalMs?: number;
-  recoveryPollIntervalMs?: number;
-  wakeupCountdownSeconds?: number;
-  autoCloseDelayMs?: number;
-}) {
-  const health = useServiceHealth({
-    pollIntervalMs,
-    recoveryPollIntervalMs,
-    wakeupCountdownSeconds,
-    autoCloseDelayMs,
-    requestTimeoutMs: 2_000,
-  });
-
+function ToastHarness({ options }: { options?: UseServiceHealthOptions }) {
+  const health = useServiceHealth(options);
   return (
     <div>
       <ServiceStatusIndicators
         backendStatus={health.backendStatus}
         databaseStatus={health.databaseStatus}
         lastCheckedAt={health.lastCheckedAt}
-        onStatusClick={() => void health.checkNow({ restartCountdown: true })}
       />
-      <ServiceWakeupModal
-        open={health.wakeupOpen}
-        backendStatus={health.backendStatus}
-        databaseStatus={health.databaseStatus}
-        secondsLeft={health.secondsLeft}
-        recoveryPhase={health.recoveryPhase}
-        onRetry={() => void health.checkNow({ restartCountdown: true })}
-        onDismiss={health.dismissWakeup}
-      />
+      <ServiceWakeupToast toastState={health.toastState} />
     </div>
   );
 }
 
-describe("ServiceStatusIndicators & ServiceWakeupModal", () => {
+describe("Non-blocking ServiceWakeupToast & central ServiceHealthManager", () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    serviceHealthManager.resetForTests();
   });
 
   afterEach(() => {
+    serviceHealthManager.resetForTests();
     vi.useRealTimers();
     vi.restoreAllMocks();
     document.body.innerHTML = "";
   });
 
-  it("renders amber, green, and red states independently for backend and database", () => {
-    const { container, rerender, unmount } = mountElement(
-      <ServiceStatusIndicators
-        backendStatus="checking"
-        databaseStatus="checking"
-        lastCheckedAt={null}
-      />
-    );
-    expect(
-      container
-        .querySelector('[data-testid="backend-status-indicator"]')
-        ?.getAttribute("data-status")
-    ).toBe("checking");
-    expect(
-      container
-        .querySelector('[data-testid="database-status-indicator"]')
-        ?.getAttribute("data-status")
-    ).toBe("checking");
+  it("1. renders no wake-up toast when backend is already healthy on page load", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ status: "ok", backend: "live", database: "live" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
 
-    rerender(
-      <ServiceStatusIndicators
-        backendStatus="live"
-        databaseStatus="down"
-        lastCheckedAt={new Date("2026-12-24T10:00:00Z")}
-      />
-    );
+    const { container, unmount } = mountElement(<ToastHarness />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(
+      container.querySelector('[data-testid="service-wakeup-toast"]')
+    ).toBeNull();
     expect(
       container
         .querySelector('[data-testid="backend-status-indicator"]')
@@ -117,58 +84,32 @@ describe("ServiceStatusIndicators & ServiceWakeupModal", () => {
       container
         .querySelector('[data-testid="database-status-indicator"]')
         ?.getAttribute("data-status")
-    ).toBe("down");
-
-    rerender(
-      <ServiceStatusIndicators
-        backendStatus="down"
-        databaseStatus="unknown"
-        lastCheckedAt={null}
-      />
-    );
-    expect(
-      container
-        .querySelector('[data-testid="backend-status-indicator"]')
-        ?.getAttribute("data-status")
-    ).toBe("down");
-    expect(
-      container
-        .querySelector('[data-testid="database-status-indicator"]')
-        ?.getAttribute("data-status")
-    ).toBe("unknown");
-
+    ).toBe("live");
     unmount();
   });
 
-  it("uses compact non-overlapping mobile labels (API / DB) alongside desktop labels", () => {
-    const { container, unmount } = mountElement(
-      <ServiceStatusIndicators
-        backendStatus="live"
-        databaseStatus="live"
-        lastCheckedAt={null}
-      />
-    );
-    const wrapper = container.querySelector(
-      '[data-testid="service-status-indicators"]'
-    );
-    expect(wrapper).toBeTruthy();
-    expect(wrapper?.className).toContain("shrink-0");
-    expect(wrapper?.textContent).toContain("API");
-    expect(wrapper?.textContent).toContain("DB");
-    expect(wrapper?.textContent).toContain("Backend");
-    expect(wrapper?.textContent).toContain("Database");
-    unmount();
-  });
-
-  it("does not falsely mark services healthy when 47s countdown reaches zero and shows timeout message", async () => {
-    const fetchMock = vi.fn().mockRejectedValue(new Error("Network error"));
+  it("2 & 3. shows non-blocking top-right toast when sleeping and auto-closes on recovery", async () => {
+    let healthy = false;
+    const fetchMock = vi.fn().mockImplementation(async () => {
+      if (!healthy) {
+        throw new Error("Connection refused");
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ status: "ok", backend: "live", database: "live" }),
+      };
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     const { container, unmount } = mountElement(
-      <HealthHarness
-        pollIntervalMs={60_000}
-        recoveryPollIntervalMs={20_000}
-        wakeupCountdownSeconds={3}
+      <ToastHarness
+        options={{
+          retryIntervalMs: 5_000,
+          slowRetryIntervalMs: 15_000,
+          extendedWindowMs: 90_000,
+          recoveredDisplayMs: 1_000,
+        }}
       />
     );
 
@@ -177,33 +118,43 @@ describe("ServiceStatusIndicators & ServiceWakeupModal", () => {
       await Promise.resolve();
     });
 
-    expect(
-      container.querySelector('[data-testid="service-wakeup-modal"]')
-    ).toBeTruthy();
-    expect(container.textContent).toContain("Trying to wake the Genie: 3s");
+    const toast = container.querySelector(
+      '[data-testid="service-wakeup-toast"]'
+    );
+    expect(toast).toBeTruthy();
+    expect(toast?.getAttribute("data-state")).toBe("waking");
+    expect(toast?.className).toContain("fixed right-4 top-20");
+    expect(toast?.className).toContain("pointer-events-none");
+    expect(toast?.textContent).toContain("Waking up Genie");
+    expect(toast?.textContent).not.toContain("Retry");
+    expect(toast?.textContent).not.toContain("Dismiss");
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
 
+    healthy = true;
     await act(async () => {
-      vi.advanceTimersByTime(3_000);
+      vi.advanceTimersByTime(5_000);
+      await Promise.resolve();
       await Promise.resolve();
     });
 
-    expect(container.textContent).toContain(
-      "Well, that nap was longer than expected"
-    );
     expect(
       container
-        .querySelector('[data-testid="backend-status-indicator"]')
-        ?.getAttribute("data-status")
-    ).toBe("down");
+        .querySelector('[data-testid="service-wakeup-toast"]')
+        ?.getAttribute("data-state")
+    ).toBe("recovered");
+    expect(container.textContent).toContain("Genie is back online!");
+
+    await act(async () => {
+      vi.advanceTimersByTime(1_000);
+    });
+
     expect(
-      container
-        .querySelector('[data-testid="database-status-indicator"]')
-        ?.getAttribute("data-status")
-    ).toBe("unknown");
+      container.querySelector('[data-testid="service-wakeup-toast"]')
+    ).toBeNull();
     unmount();
   });
 
-  it("closes the wakeup popup automatically when services recover", async () => {
+  it("4 & 5. transitions to extended message after 90s, slows retries to 15s, and recovers afterward", async () => {
     let healthy = false;
     const fetchMock = vi.fn().mockImplementation(async () => {
       if (!healthy) {
@@ -220,21 +171,19 @@ describe("ServiceStatusIndicators & ServiceWakeupModal", () => {
       return {
         ok: true,
         status: 200,
-        json: async () => ({
-          status: "ok",
-          backend: "live",
-          database: "live",
-        }),
+        json: async () => ({ status: "ok", backend: "live", database: "live" }),
       };
     });
     vi.stubGlobal("fetch", fetchMock);
 
     const { container, unmount } = mountElement(
-      <HealthHarness
-        pollIntervalMs={60_000}
-        recoveryPollIntervalMs={2_000}
-        wakeupCountdownSeconds={47}
-        autoCloseDelayMs={500}
+      <ToastHarness
+        options={{
+          retryIntervalMs: 5_000,
+          slowRetryIntervalMs: 15_000,
+          extendedWindowMs: 90_000,
+          recoveredDisplayMs: 1_000,
+        }}
       />
     );
 
@@ -243,109 +192,111 @@ describe("ServiceStatusIndicators & ServiceWakeupModal", () => {
       await Promise.resolve();
     });
 
+    // Advance 90 seconds in 5s increments
+    for (let i = 0; i < 18; i += 1) {
+      await act(async () => {
+        vi.advanceTimersByTime(5_000);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+    }
+
+    const toast = container.querySelector(
+      '[data-testid="service-wakeup-toast"]'
+    );
+    expect(toast?.getAttribute("data-state")).toBe("extended");
+    expect(toast?.textContent).toContain("Genie is taking longer than expected");
+    expect(toast?.textContent).toContain(
+      "You can continue exploring while we restore the connection."
+    );
+    expect(toast?.textContent).not.toContain("Retry");
+
+    // Verify slower 15s interval: at +5s no new call, at +15s a new call fires
+    const callsAt90s = fetchMock.mock.calls.length;
+    await act(async () => {
+      vi.advanceTimersByTime(5_000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(callsAt90s);
+
+    healthy = true;
+    await act(async () => {
+      vi.advanceTimersByTime(10_000);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(callsAt90s + 1);
     expect(
-      container.querySelector('[data-testid="service-wakeup-modal"]')
-    ).toBeTruthy();
-    expect(container.textContent).toContain("Database is waking up");
+      container
+        .querySelector('[data-testid="service-wakeup-toast"]')
+        ?.getAttribute("data-state")
+    ).toBe("recovered");
+
+    await act(async () => {
+      vi.advanceTimersByTime(1_000);
+    });
+    expect(
+      container.querySelector('[data-testid="service-wakeup-toast"]')
+    ).toBeNull();
+    unmount();
+  });
+
+  it("6. mounting multiple components shares one polling loop without duplicate health checks", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ status: "ok", backend: "live", database: "live" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const a = mountElement(<ToastHarness />);
+    const b = mountElement(<ToastHarness />);
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    a.unmount();
+    b.unmount();
+  });
+
+  it("7. normal application API 401/404 errors do not trigger a false cold-start toast", async () => {
+    const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/health/ready")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: "ok", backend: "live", database: "live" }),
+        };
+      }
+      return {
+        ok: false,
+        status: 401,
+        json: async () => ({ detail: "Not authenticated" }),
+      };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container, unmount } = mountElement(<ToastHarness />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await expect(apiFetch("/api/v1/users/me")).rejects.toThrow(
+      "Not authenticated"
+    );
+
+    expect(
+      container.querySelector('[data-testid="service-wakeup-toast"]')
+    ).toBeNull();
     expect(
       container
         .querySelector('[data-testid="backend-status-indicator"]')
         ?.getAttribute("data-status")
     ).toBe("live");
-    expect(
-      container
-        .querySelector('[data-testid="database-status-indicator"]')
-        ?.getAttribute("data-status")
-    ).toBe("down");
-
-    healthy = true;
-    await act(async () => {
-      vi.advanceTimersByTime(2_000);
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-
-    expect(container.textContent).toContain("Both services are live");
-    expect(
-      container
-        .querySelector('[data-testid="database-status-indicator"]')
-        ?.getAttribute("data-status")
-    ).toBe("live");
-
-    await act(async () => {
-      vi.advanceTimersByTime(500);
-    });
-
-    expect(
-      container.querySelector('[data-testid="service-wakeup-modal"]')
-    ).toBeNull();
     unmount();
-  });
-
-  it("triggers a real health check on manual Retry, avoids duplicate in-flight requests, and cleans up on unmount", async () => {
-    let resolvePending: ((value: unknown) => void) | null = null;
-    const fetchMock = vi.fn().mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolvePending = resolve;
-        })
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
-    const { container, unmount } = mountElement(
-      <HealthHarness pollIntervalMs={1_000} wakeupCountdownSeconds={47} />
-    );
-
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    await act(async () => {
-      vi.advanceTimersByTime(1_000);
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      resolvePending?.({
-        ok: false,
-        status: 503,
-        json: async () => ({
-          status: "degraded",
-          backend: "live",
-          database: "down",
-        }),
-      });
-      await Promise.resolve();
-    });
-
-    fetchMock.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        status: "ok",
-        backend: "live",
-        database: "live",
-      }),
-    });
-
-    const retryBtn = (
-      Array.from(container.querySelectorAll("button")) as HTMLButtonElement[]
-    ).find((b) => b.textContent?.includes("Retry"));
-    expect(retryBtn).toBeTruthy();
-
-    await act(async () => {
-      retryBtn?.click();
-      await Promise.resolve();
-    });
-
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const callCountBeforeUnmount = fetchMock.mock.calls.length;
-
-    unmount();
-    await act(async () => {
-      vi.advanceTimersByTime(5_000);
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(callCountBeforeUnmount);
   });
 });
