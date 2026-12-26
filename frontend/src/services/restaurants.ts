@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api-client";
 import type {
+  PaginatedDishes,
   PaginatedMenu,
   PaginatedRestaurants,
   Restaurant,
@@ -13,6 +14,22 @@ export interface RestaurantQueryParams {
   min_rating?: number;
   is_open?: boolean;
   q?: string;
+  user_city?: string;
+  page?: number;
+  page_size?: number;
+}
+
+export interface DishQueryParams {
+  city?: string;
+  cuisine?: string;
+  q?: string;
+  veg_available?: boolean;
+  veg_type?: "veg" | "egg" | "nonveg";
+  jain_friendly?: boolean;
+  is_open?: boolean;
+  price_band?: number;
+  min_rating?: number;
+  max_price?: number;
   user_city?: string;
   page?: number;
   page_size?: number;
@@ -47,6 +64,11 @@ export const restaurantService = {
   list: (params: RestaurantQueryParams = {}) =>
     apiFetch<PaginatedRestaurants>(
       `/api/v1/restaurants${buildQuery(params as Record<string, unknown>)}`
+    ),
+
+  listDishes: (params: DishQueryParams = {}) =>
+    apiFetch<PaginatedDishes>(
+      `/api/v1/dishes${buildQuery(params as Record<string, unknown>)}`
     ),
 
   getById: (id: string, userCity?: string) =>

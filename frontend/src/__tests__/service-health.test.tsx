@@ -64,7 +64,7 @@ describe("Temporary ServiceWakeupToast & central ServiceHealthManager", () => {
     document.body.innerHTML = "";
   });
 
-  it("1. renders no wake-up toast when backend is already healthy on page load", async () => {
+  it("1. shows waking toast immediately on start and dismisses when backend is healthy", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -73,6 +73,13 @@ describe("Temporary ServiceWakeupToast & central ServiceHealthManager", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const { container, unmount } = mountElement(<ToastHarness />);
+    expect(
+      container
+        .querySelector('[data-testid="service-wakeup-toast"]')
+        ?.getAttribute("data-state")
+    ).toBe("waking");
+    expect(container.textContent).toContain("Cold starts can take around 50 seconds");
+
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();
@@ -132,7 +139,7 @@ describe("Temporary ServiceWakeupToast & central ServiceHealthManager", () => {
     expect(toast?.getAttribute("data-state")).toBe("waking");
     expect(toast?.textContent).toContain("Waking up Genie");
     expect(toast?.textContent).toContain(
-      "Our server is stretching after a little nap"
+      "Cold starts can take around 50 seconds"
     );
     expect(toast?.textContent).not.toContain("Retry");
     expect(toast?.textContent).not.toContain("Dismiss");

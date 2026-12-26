@@ -119,3 +119,69 @@ class RestaurantRepository:
         total = len(all_matching)
         offset = (page - 1) * page_size
         return all_matching[offset : offset + page_size], total
+
+    def search_dishes(
+        self,
+        *,
+        city: str | None = None,
+        cuisine: str | None = None,
+        is_open: bool | None = None,
+        price_band: int | None = None,
+        min_rating: float | None = None,
+        dish_query: str | None = None,
+        veg_type: str | None = None,
+        jain_friendly: bool | None = None,
+        exclude_allergens: list[str] | None = None,
+        max_price: int | None = None,
+        min_spice: int | None = None,
+        max_spice: int | None = None,
+        limit: int = 20,
+    ) -> list[tuple[Dish, Restaurant]]:
+        """Search dishes across restaurants with authoritative SQL + allergen filters."""
+        stmt = (
+            select(Dish, Restaurant)
+            .join(Restaurant, Dish.restaurant_id == Restaurant.id)
+        )
+        if city:
+            stmt = stmt.where(func.lower(Restaurant.city) == city.strip().lower())
+        if cuisine:
+            stmt = stmt.where(func.lower(Restaurant.cuisine) == cuisine.strip().lower())
+        if is_open is not None:
+            stmt = stmt.where(Restaurant.is_open == is_open)
+        if price_band is not None:
+            stmt = stmt.where(Restaurant.price_band == price_band)
+        if min_rating is not None:
+            stmt = stmt.where(Restaurant.rating >= min_rating)
+        if dish_query:
+            pattern = f"%{dish_query.strip()}%"
+            stmt = stmt.where(Dish.name.ilike(pattern))
+        if veg_type:
+            stmt = stmt.where(Dish.veg_type == veg_type)
+        if jain_friendly is not None:
+            stmt = stmt.where(Dish.jain_friendly == jain_friendly)
+        if max_price is not None:
+            stmt = stmt.where(Dish.price <= max_price)
+        if min_spice is not None:
+            stmt = stmt.where(Dish.spice_level >= min_spice)
+        if max_spice is not None:
+            stmt = stmt.where(Dish.spice_level <= max_spice)
+
+        rows = list(
+            self.db.execute(
+                stmt.order_by(Dish.price.asc(), Dish.rating.desc(), Dish.id.asc())
+            ).all()
+        )
+        if exclude_allergens:
+            excluded = {
+                _normalize_allergen(a) for a in exclude_allergens if a.strip()
+            }
+            if excluded:
+                rows = [
+                    (d, r)
+                    for d, r in rows
+                    if d.allergens is not None
+                    and not any(
+                        _normalize_allergen(a) in excluded for a in d.allergens
+                    )
+                ]
+        return [(d, r) for d, r in rows[:limit]]

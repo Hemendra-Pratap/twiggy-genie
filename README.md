@@ -192,3 +192,17 @@ Latest saved results (`data/processed/eval_results.json`, `2026-12-25T21:17:39Z`
 - Rate limiting and `_PENDING_CONFIRMATIONS` are process-local in memory (safe for single-worker Render Free; migrate to Redis before horizontal scaling).
 - Free-tier Gemini keys are subject to upstream `429` quota limits (mitigated with `RetryInfo` backoff and optional Groq/OpenRouter fallbacks).
 - **AI Usage Disclosure:** AI coding and image-generation assistants were used for scaffolding, iterative debugging, test authoring, documentation, and generating representative local food imagery in `frontend/public/images/`.
+
+
+---
+
+## Recent Hardening & Dish-First Updates
+
+- **Dish-First Discover & `/api/v1/dishes`**: Added `GET /api/v1/dishes` reusing `RestaurantRepository.search_dishes` (single SQL join, no N+1 queries) and updated `/discover` to default to individual dish cards with a **Dishes / Restaurants** toggle.
+- **Search-Only Guardrails**: `AgentOrchestrator` enforces that search-only prompts cannot call `add_to_cart` or `preview_order`, keeping search requests strictly read-only.
+- **Post-Order Confirmation & Variant Deduplication**: `GenieRichCards` renders an authoritative **Order Confirmed** card with **Track Order →** when `place_order` succeeds, marks superseded previews as `"Order already placed"`, and deduplicates identical dish variants.
+
+## AI Usage Disclosure
+
+- **In-Application AI**: Google Gemini (via `google-genai`, with optional Groq/OpenRouter fallback) is used for natural-language intent understanding and MCP tool orchestration. All pricing, dietary/allergen guardrails, cart state, and order confirmations are enforced deterministically by the FastAPI/PostgreSQL backend.
+- **Development**: AI coding assistants were used to accelerate boilerplate, refactoring, documentation, and regression test authoring; all changes were verified with automated tests and production builds.

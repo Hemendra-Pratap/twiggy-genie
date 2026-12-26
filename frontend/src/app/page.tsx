@@ -92,9 +92,11 @@ export default function HomePage() {
             Sample Dataset · 6 Cities · 120 Demo Kitchens
           </div>
 
-          <h1 className="font-display text-4xl font-extrabold leading-[1.1] tracking-tight text-[#29231F] sm:text-5xl xl:text-6xl">
-            Cravings?{" "}
-            <span className="font-editorial italic text-[#F47721]">
+          <h1 className="font-display font-extrabold tracking-tight text-[#29231F]">
+            <span className="block text-5xl leading-[1.05] sm:text-6xl xl:text-7xl">
+              Cravings?
+            </span>
+            <span className="mt-1.5 block font-editorial italic text-3xl leading-[1.15] text-[#F47721] sm:text-4xl xl:text-5xl">
               Let Genie Handle It.
             </span>
           </h1>

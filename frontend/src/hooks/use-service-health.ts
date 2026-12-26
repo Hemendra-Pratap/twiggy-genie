@@ -70,12 +70,12 @@ class ServiceHealthManager {
     if (opts) {
       this.options = { ...DEFAULT_OPTIONS, ...opts };
     }
-    this.listeners.add(listener);
-    listener(this.state);
-
-    if (!this.started) {
+    const firstSubscriber = this.listeners.size === 0 && !this.started;
+    if (firstSubscriber) {
       this.start();
     }
+    this.listeners.add(listener);
+    listener(this.state);
 
     return () => {
       this.listeners.delete(listener);
@@ -104,6 +104,7 @@ class ServiceHealthManager {
 
   private start() {
     this.started = true;
+    this.showTemporaryToast("waking", this.options.toastDurationMs);
     void Promise.resolve().then(() => {
       if (this.started) {
         void this.checkNow();
@@ -291,6 +292,9 @@ class ServiceHealthManager {
 
         if (wasOutage) {
           this.showTemporaryToast("recovered", this.options.recoveredDisplayMs);
+        } else if (this.state.toastPhase === "waking") {
+          this.clearToastTimer();
+          this.emit({ toastPhase: "hidden" });
         }
         return;
       }

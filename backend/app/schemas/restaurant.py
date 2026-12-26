@@ -87,3 +87,19 @@ class PaginatedMenuResponse(BaseModel):
     page: int
     page_size: int
     total_pages: int
+
+
+class DishWithRestaurantResponse(DishResponse):
+    restaurant_name: str
+    restaurant_city: str
+    restaurant_cuisine: str
+    restaurant_rating: Decimal
+    restaurant_is_open: bool
+
+
+class PaginatedDishesResponse(BaseModel):
+    items: list[DishWithRestaurantResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int

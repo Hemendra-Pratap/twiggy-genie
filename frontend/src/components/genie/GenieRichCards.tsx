@@ -51,7 +51,16 @@ function groupDishes(dishes: Dish[]): DishGroup[] {
     const key = `${d.restaurant_id}::${baseName.toLowerCase()}`;
     const existing = map.get(key);
     if (existing) {
-      if (!existing.variants.some((v) => v.dish.id === d.id)) {
+      const isDuplicate = existing.variants.some(
+        (v) =>
+          v.dish.id === d.id ||
+          (v.label.toLowerCase() === variantLabel.toLowerCase() &&
+            v.dish.price === d.price &&
+            v.dish.veg_type === d.veg_type &&
+            v.dish.spice_level === d.spice_level &&
+            v.dish.jain_friendly === d.jain_friendly)
+      );
+      if (!isDuplicate) {
         existing.variants.push({ label: variantLabel, dish: d });
       }
     } else {
@@ -119,13 +128,12 @@ function DishGroupCard({ group }: { group: DishGroup }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
-              className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                activeDish.veg_type === "veg"
-                  ? "bg-[#287A50]"
-                  : activeDish.veg_type === "egg"
+              className={`h-2.5 w-2.5 shrink-0 rounded-full ${activeDish.veg_type === "veg"
+                ? "bg-[#287A50]"
+                : activeDish.veg_type === "egg"
                   ? "bg-[#D99A38]"
                   : "bg-[#C43D32]"
-              }`}
+                }`}
               title={activeDish.veg_type}
             />
             <span className="text-sm font-semibold text-[#29231F]">
@@ -239,11 +247,10 @@ function DishGroupCard({ group }: { group: DishGroup }) {
                 setSelectedIdx(idx);
                 setFeedback(null);
               }}
-              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                idx === safeIdx
-                  ? "bg-[#F47721] text-white"
-                  : "border border-[#F3E9DC] bg-white text-[#29231F] hover:border-[#F47721]"
-              }`}
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${idx === safeIdx
+                ? "bg-[#F47721] text-white"
+                : "border border-[#F3E9DC] bg-white text-[#29231F] hover:border-[#F47721]"
+                }`}
             >
               {v.label} · ₹{v.dish.price}
             </button>
@@ -308,11 +315,10 @@ function RestaurantRecommendationCard({
             className="object-cover"
           />
           <span
-            className={`absolute left-2.5 top-2.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-              restaurant.is_open
-                ? "bg-[#287A50] text-white"
-                : "bg-[#C43D32] text-white"
-            }`}
+            className={`absolute left-2.5 top-2.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${restaurant.is_open
+              ? "bg-[#287A50] text-white"
+              : "bg-[#C43D32] text-white"
+              }`}
           >
             {restaurant.is_open ? "Open" : "Closed"}
           </span>
@@ -395,10 +401,22 @@ function RestaurantRecommendationCard({
   );
 }
 
+export interface PlacedOrderResult {
+  order_id: string;
+  status: string;
+  restaurant_id: string;
+  total_amount: number | string;
+  estimated_delivery_minutes: number;
+  delivery_address?: string;
+  placed_at?: string;
+}
+
 export function GenieRichCards({
   toolCalls,
+  isPreviewSuperseded = false,
 }: {
   toolCalls: ToolCallEntry[] | null | undefined;
+  isPreviewSuperseded?: boolean;
 }) {
   const [traceOpen, setTraceOpen] = useState(false);
 
@@ -408,16 +426,28 @@ export function GenieRichCards({
     const standaloneDishes: Dish[] = [];
     let latestCart: Cart | null = null;
     let latestPreview: OrderPreview | null = null;
+    let latestOrder: PlacedOrderResult | null = null;
     let hasJainContent = false;
 
     for (const tc of toolCalls || []) {
       const res = tc.result || {};
       if ("error" in res) continue;
 
-      if (tc.tool === "search_restaurants" && Array.isArray(res.items)) {
-        for (const r of res.items as Restaurant[]) {
-          if (r?.id && !restaurants.has(r.id)) {
-            restaurants.set(r.id, r);
+      if (tc.tool === "search_restaurants") {
+        if (Array.isArray(res.matching_dishes) && res.matching_dishes.length > 0) {
+          for (const d of res.matching_dishes as (Dish & {
+            restaurant_name?: string;
+          })[]) {
+            if (d.jain_friendly) hasJainContent = true;
+            if (!standaloneDishes.some((x) => x.id === d.id)) {
+              standaloneDishes.push(d);
+            }
+          }
+        } else if (Array.isArray(res.items)) {
+          for (const r of res.items as Restaurant[]) {
+            if (r?.id && !restaurants.has(r.id)) {
+              restaurants.set(r.id, r);
+            }
           }
         }
       } else if (tc.tool === "get_menu" && Array.isArray(res.items)) {
@@ -444,6 +474,8 @@ export function GenieRichCards({
         latestCart = res as unknown as Cart;
       } else if (tc.tool === "preview_order") {
         latestPreview = res as unknown as OrderPreview;
+      } else if (tc.tool === "place_order" && typeof res.order_id === "string") {
+        latestOrder = res as unknown as PlacedOrderResult;
       }
     }
 
@@ -453,6 +485,7 @@ export function GenieRichCards({
       standaloneDishGroups: groupDishes(standaloneDishes),
       latestCart,
       latestPreview,
+      latestOrder,
       hasJainContent,
     };
   }, [toolCalls]);
@@ -491,8 +524,42 @@ export function GenieRichCards({
         </div>
       )}
 
-      {parsed.latestPreview && (
-        <div className="rounded-2xl border border-[#287A50]/30 bg-[#287A50]/5 p-4 text-xs">
+      {parsed.latestOrder && (
+        <div className="rounded-2xl border border-[#287A50]/40 bg-[#287A50]/10 p-4 text-xs">
+          <div className="flex items-center justify-between font-bold text-[#29231F]">
+            <span className="text-[#287A50]">
+              Order Confirmed · #{parsed.latestOrder.order_id.slice(0, 8)}
+            </span>
+            <span className="tabular-nums text-sm text-[#29231F]">
+              ₹{parsed.latestOrder.total_amount}
+            </span>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-[#76675B]">
+            <span>Status: {parsed.latestOrder.status}</span>
+            <span>ETA: ~{parsed.latestOrder.estimated_delivery_minutes} mins</span>
+          </div>
+          <div className="mt-3 flex items-center justify-between border-t border-[#287A50]/20 pt-2">
+            <span className="text-[11px] text-[#287A50]">
+              Your order has been placed.
+            </span>
+            <Link
+              href="/orders"
+              className="rounded-lg bg-[#287A50] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#1F613F]"
+            >
+              Track Order →
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {!parsed.latestOrder && parsed.latestPreview && (
+        <div
+          className={`rounded-2xl border p-4 text-xs ${
+            isPreviewSuperseded
+              ? "border-[#F3E9DC] bg-[#FFFCF7] opacity-75"
+              : "border-[#287A50]/30 bg-[#287A50]/5"
+          }`}
+        >
           <div className="flex items-center justify-between font-bold text-[#29231F]">
             <span>Order Preview · {parsed.latestPreview.restaurant_name}</span>
             <span className="tabular-nums text-sm text-[#D85D12]">
@@ -510,20 +577,26 @@ export function GenieRichCards({
             ))}
           </div>
           <div className="mt-3 flex items-center justify-between border-t border-[#287A50]/20 pt-2">
-            <span className="text-[11px] text-[#287A50]">
-              Reply &ldquo;Yes, confirm&rdquo; to place order
-            </span>
+            {isPreviewSuperseded ? (
+              <span className="text-[11px] font-semibold text-[#76675B]">
+                Order already placed
+              </span>
+            ) : (
+              <span className="text-[11px] text-[#287A50]">
+                Reply &ldquo;Yes, confirm&rdquo; to place order
+              </span>
+            )}
             <Link
-              href="/checkout"
+              href={isPreviewSuperseded ? "/orders" : "/checkout"}
               className="font-semibold text-[#D85D12] hover:underline"
             >
-              Open Checkout →
+              {isPreviewSuperseded ? "View Orders →" : "Open Checkout →"}
             </Link>
           </div>
         </div>
       )}
 
-      {!parsed.latestPreview && parsed.latestCart && parsed.latestCart.items?.length > 0 && (
+      {!parsed.latestOrder && !parsed.latestPreview && parsed.latestCart && parsed.latestCart.items?.length > 0 && (
         <div className="rounded-2xl border border-[#F3E9DC] bg-white p-3.5 text-xs">
           <div className="flex items-center justify-between font-bold text-[#29231F]">
             <span className="inline-flex items-center gap-1.5">

@@ -77,6 +77,22 @@ export interface PaginatedMenu {
   total_pages: number;
 }
 
+export interface DishWithRestaurant extends Dish {
+  restaurant_name: string;
+  restaurant_city: string;
+  restaurant_cuisine: string;
+  restaurant_rating: string | number;
+  restaurant_is_open: boolean;
+}
+
+export interface PaginatedDishes {
+  items: DishWithRestaurant[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
 export interface CartItem {
   id: string;
   dish_id: string;

@@ -542,7 +542,19 @@ export default function GeniePage() {
                   ) : (
                     <>
                       <MarkdownMessage content={m.content} />
-                      <GenieRichCards toolCalls={m.tool_calls} />
+                      <GenieRichCards
+                        toolCalls={m.tool_calls}
+                        isPreviewSuperseded={activeConv.messages
+                          .slice(activeConv.messages.indexOf(m) + 1)
+                          .some((later) =>
+                            later.tool_calls?.some(
+                              (tc) =>
+                                tc.tool === "place_order" &&
+                                tc.result &&
+                                typeof tc.result.order_id === "string"
+                            )
+                          )}
+                      />
                     </>
                   )}
                 </div>

@@ -82,14 +82,94 @@ def search_restaurants(
     price_band: int | None = Field(default=None, ge=1, le=4, description="Price band 1-4"),
     min_rating: float | None = Field(default=None, ge=0, le=5, description="Minimum rating 0-5"),
     is_open: bool | None = Field(default=None, description="Filter by open status"),
-    query: str | None = Field(default=None, description="Search query for name/cuisine/city"),
+    query: str | None = Field(default=None, description="Search query for restaurant name/cuisine/city"),
+    dish_query: str | None = Field(default=None, description="Dish-first search by dish name (e.g. dosa, biryani)"),
+    max_dish_price: int | None = Field(default=None, gt=0, description="Maximum dish price in INR"),
+    min_spice: int | None = Field(default=None, ge=0, le=5, description="Minimum dish spice level (0-5)"),
+    max_spice: int | None = Field(default=None, ge=0, le=5, description="Maximum dish spice level (0-5)"),
+    veg_type: str | None = Field(default=None, description="Dish dietary type: veg, egg, or nonveg"),
+    jain_friendly: bool | None = Field(default=None, description="Filter Jain-friendly dishes"),
+    exclude_allergens: list[str] | None = Field(default=None, description="Allergens to exclude"),
     page: int = Field(default=1, ge=1, description="Page number"),
     page_size: int = Field(default=10, ge=1, le=50, description="Items per page"),
 ) -> dict[str, Any]:
-    """Search Twiggy Genie restaurants with filters and pagination."""
+    """Search Twiggy Genie restaurants and (when dish filters are given) matching dishes."""
     with _get_db_session() as db:
         user = _get_authenticated_user(db)
-        rows, total = RestaurantRepository(db).list_restaurants(
+        repo = RestaurantRepository(db)
+        has_dish_filters = any(
+            v is not None
+            for v in (
+                dish_query,
+                max_dish_price,
+                min_spice,
+                max_spice,
+                veg_type,
+                jain_friendly,
+                exclude_allergens,
+            )
+        )
+        if has_dish_filters:
+            matched_pairs = repo.search_dishes(
+                city=city,
+                cuisine=cuisine,
+                is_open=is_open,
+                price_band=price_band,
+                min_rating=min_rating,
+                dish_query=dish_query,
+                veg_type=veg_type or ("veg" if veg_available else None),
+                jain_friendly=jain_friendly,
+                exclude_allergens=exclude_allergens,
+                max_price=max_dish_price,
+                min_spice=min_spice,
+                max_spice=max_spice,
+                limit=max(page_size, 15),
+            )
+            matching_dishes = [
+                {
+                    "id": d.id,
+                    "restaurant_id": r.id,
+                    "restaurant_name": r.name,
+                    "restaurant_cuisine": r.cuisine,
+                    "restaurant_city": r.city,
+                    "name": d.name,
+                    "veg_type": d.veg_type,
+                    "jain_friendly": d.jain_friendly,
+                    "spice_level": d.spice_level,
+                    "allergens": d.allergens or [],
+                    "price": d.price,
+                    "prep_minutes": d.prep_minutes,
+                    "rating": float(d.rating),
+                    "is_available": r.is_open,
+                }
+                for d, r in matched_pairs
+            ]
+            seen_rests: dict[str, Any] = {}
+            for _, r in matched_pairs:
+                if r.id not in seen_rests:
+                    seen_rests[r.id] = RestaurantResponse.from_orm_with_eta(
+                        r,
+                        eta=calculate_delivery_eta(
+                            prep_minutes=DEFAULT_PREP_MINUTES,
+                            restaurant_lat=r.lat,
+                            restaurant_lng=r.lng,
+                            user_lat=user.profile.lat if user.profile else None,
+                            user_lng=user.profile.lng if user.profile else None,
+                            user_city=(user.profile.city if user.profile else None) or r.city,
+                        ),
+                    ).model_dump(mode="json")
+            items = list(seen_rests.values())[:page_size]
+            return {
+                "items": items,
+                "matching_dishes": matching_dishes,
+                "total": len(seen_rests),
+                "total_dishes": len(matching_dishes),
+                "page": page,
+                "page_size": page_size,
+                "total_pages": 1 if items else 0,
+            }
+
+        rows, total = repo.list_restaurants(
             city=city,
             cuisine=cuisine,
             veg_available=veg_available,

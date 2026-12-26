@@ -49,8 +49,8 @@ export function ServiceWakeupToast({ toastPhase }: ServiceWakeupToastProps) {
           {!isRecovered && (
             <p className="mt-0.5 text-xs leading-relaxed text-[#76675B]">
               {isExtended
-                ? "We're still trying to reconnect. You can continue exploring while we restore the connection."
-                : "Our server is stretching after a little nap. We're reconnecting automatically. Hang tight!"}
+                ? "Still coaxing the server out of bed — feel free to keep browsing while we reconnect."
+                : "Cold starts can take around 50 seconds. Our server is stretching its legs — hang tight!"}
             </p>
           )}
         </div>
