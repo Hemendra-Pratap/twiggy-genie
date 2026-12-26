@@ -2,7 +2,7 @@
 
 ## 1. System Architecture & Production Topology
 
-Twiggy Genie is a three-tier AI-powered food discovery and ordering platform deployed across Vercel (Next.js App Router) and Render (FastAPI + PostgreSQL 16).
+Twiggy Genie is a three-tier AI-powered food discovery and ordering platform deployed across Vercel (Next.js App Router) and Render (FastAPI + PostgreSQL 18; local development uses PostgreSQL 16 via `docker-compose.yml`).
 
 ```mermaid
 flowchart LR
@@ -10,7 +10,7 @@ flowchart LR
   MCPClient["External MCP Client"] -->|Bearer JWT + Streamable HTTP| MCP["Render: FastAPI /mcp"]
   Vercel -->|REST + SSE /api/v1/* & /health/ready| API["Render: FastAPI Commerce & Agent API"]
   API -->|AgentOrchestrator -> MCPClientBridge| MCP
-  MCP -->|SQLAlchemy 2.0 + Guardrails| PG[("Render PostgreSQL 16")]
+  MCP -->|SQLAlchemy 2.0 + Guardrails| PG[("Render PostgreSQL 18")]
   API -->|SQLAlchemy 2.0| PG
   API -->|Primary Tool Calling| Gemini["Google Gemini API"]
   API -.->|Optional 429 Fallback| Fallback["Groq / OpenRouter"]

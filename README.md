@@ -21,7 +21,7 @@ flowchart LR
   UI["Next.js App Router (Vercel)"] -->|REST + SSE + HttpOnly Cookie| API["FastAPI Commerce & Agent API (Render)"]
   ExtMCP["External MCP Clients"] -->|Streamable HTTP + Bearer JWT| MCP["Remote MCP Server (/mcp)"]
   API -->|AgentOrchestrator -> MCPClientBridge| MCP
-  MCP -->|Guardrails & Authoritative Pricing| DB[("PostgreSQL 16 + Alembic 0001-0007")]
+  MCP -->|Guardrails & Authoritative Pricing| DB[("PostgreSQL 16 (Local) / 18 (Render) + Alembic 0001-0007")]
   API --> DB
   API -->|Tool Calling| LLM["Google Gemini + Optional Groq/OpenRouter"]
 ```
@@ -46,7 +46,7 @@ flowchart LR
 
 ## Technology Stack
 
-- **Backend:** Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0, PostgreSQL 16, Alembic (`0001`–`0007`), `psycopg[binary]`, `pwdlib[argon2]`, PyJWT, Official `mcp` Python SDK, `google-genai`, Pytest, HTTPX.
+- **Backend:** Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0, PostgreSQL (Local: 16 via `docker-compose.yml`; Production: Render PostgreSQL 18), Alembic (`0001`–`0007`), `psycopg[binary]`, `pwdlib[argon2]`, PyJWT, Official `mcp` Python SDK, `google-genai`, Pytest, HTTPX.
 - **Frontend:** Next.js 16 App Router, TypeScript strict mode, Tailwind CSS v4, TanStack Query, Zustand, React Hook Form + Zod, Framer Motion, Vitest.
 
 ---
@@ -189,11 +189,10 @@ Latest saved results (`data/processed/eval_results.json`, `2026-12-25T21:17:39Z`
 
 ---
 
-## Known Limitations & AI Usage Disclosure
+## Known Limitations
 
 - Rate limiting and `_PENDING_CONFIRMATIONS` are process-local in memory (safe for single-worker Render Free; migrate to Redis before horizontal scaling).
 - Free-tier Gemini keys are subject to upstream `429` quota limits (mitigated with `RetryInfo` backoff and optional Groq/OpenRouter fallbacks).
-- **AI Usage Disclosure:** AI coding and image-generation assistants were used for scaffolding, iterative debugging, test authoring, documentation, and generating representative local food imagery in `frontend/public/images/`.
 
 
 ---
@@ -206,5 +205,5 @@ Latest saved results (`data/processed/eval_results.json`, `2026-12-25T21:17:39Z`
 
 ## AI Usage Disclosure
 
-- **In-Application AI**: Google Gemini (via `google-genai`, with optional Groq/OpenRouter fallback) is used for natural-language intent understanding and MCP tool orchestration. All pricing, dietary/allergen guardrails, cart state, and order confirmations are enforced deterministically by the FastAPI/PostgreSQL backend.
-- **Development**: AI coding assistants were used to accelerate boilerplate, refactoring, documentation, and regression test authoring; all changes were verified with automated tests and production builds.
+- **In-Application AI**: Google Gemini (via `google-genai`, with optional Groq/OpenRouter fallback) is used for natural-language intent understanding and MCP tool orchestration. All pricing, cart calculations, dietary/allergen guardrails, and order confirmations are enforced deterministically by the FastAPI/PostgreSQL backend.
+- **Development & Imagery**: AI coding and image-generation assistants were used for scaffolding, iterative debugging, refactoring, documentation, test authoring, and generating representative local food imagery in `frontend/public/images/`. All changes were verified with automated tests and production builds.
