@@ -2,11 +2,13 @@
 
 **Twiggy Genie** is an AI-powered food discovery and ordering platform built for **India AI Open 2026 (AI Engineer Track — Build Level)**. It combines a full-width editorial restaurant marketplace, an authoritative FastAPI commerce backend, an authenticated Streamable HTTP **MCP Server** exposing 8 commerce tools, and a multi-turn **Genie AI** concierge powered by Google Gemini (with optional Groq/OpenRouter fallback).
 
-- **Live Frontend (Vercel):** https://twiggy-genie-seven-alpha.vercel.app
-- **Production Backend (Render):** https://twiggy-genie-xvap.onrender.com
-- **Remote MCP Endpoint:** https://twiggy-genie-xvap.onrender.com/mcp
-- **Readiness Health Endpoint:** https://twiggy-genie-xvap.onrender.com/health/ready
-- **System Architecture Details:** [ARCHITECTURE.md](ARCHITECTURE.md)
+- **Live Frontend:** https://twiggy-genie-seven-alpha.vercel.app
+- **Production Backend:** https://twiggy-genie-xvap.onrender.com
+- **Public MCP Information:** https://twiggy-genie-xvap.onrender.com/mcp-info
+- **Health Endpoint:** https://twiggy-genie-xvap.onrender.com/health/ready
+- **System Architecture:** [ARCHITECTURE.md](https://github.com/Hemendra-Pratap/twiggy-genie/blob/master/ARCHITECTURE.md)
+
+> **MCP Protocol Endpoint:** The actual Streamable HTTP MCP protocol endpoint is `https://twiggy-genie-xvap.onrender.com/mcp`. It requires authenticated MCP client access (`Authorization: Bearer <JWT>`) and is not intended to be opened directly as a normal webpage.
 
 > **Dataset Notice:** All 120 restaurants and 3,000 dishes across 6 cities (`Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Chennai`, `Pune`) are synthetic competition dataset entries (`data/raw/`). Availability, ratings, and delivery ETAs are simulated.
 
